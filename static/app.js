@@ -60,10 +60,10 @@
   const conflictsCard = document.getElementById("conflictsCard");
   const conflictsHeading = document.getElementById("conflictsHeading");
   const conflictsList = document.getElementById("conflictsList");
+  const documentsCard = document.getElementById("documentsCard");
   const documentsHeading = document.getElementById("documentsHeading");
   const documentsGrid = document.getElementById("documentsGrid");
   const schemesContainer = document.getElementById("schemesContainer");
-  const copyJsonBtn = document.getElementById("copyJsonBtn");
   const printPacketBtn = document.getElementById("printPacketBtn");
 
   // Each doc item: { name, img, width, height, masks: [{x, y, r}], maskedBlob? }
@@ -408,8 +408,8 @@
         };
       case "COLLECT_DOCS":
         return {
-          label: "Documents Needed",
-          note: "Here are the schemes that match you and the exact papers to collect before applying.",
+          label: "Likely Eligible",
+          note: "Check which documents are needed for each scheme below. Already have them? Upload photos above to check for mistakes!",
           barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950",
           pillClass: "rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-extrabold text-white",
         };
@@ -496,37 +496,43 @@
       conflictsCard.classList.add("hidden");
     }
 
-    documentsHeading.textContent = isGuideMode
-      ? "Documents You Need to Collect"
-      : "Your Checked Documents";
     documentsGrid.innerHTML = "";
-    for (const doc of report.document_findings || []) {
-      const card = document.createElement("article");
-      card.className = "rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5";
-      const pillClass = isGuideMode
-        ? "bg-indigo-100 text-indigo-800 border-indigo-200"
-        : statusPillClass(doc.status);
-      const pillText = isGuideMode ? "Required" : friendlyDocStatus(doc.status);
-      card.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <h4 class="text-sm font-bold text-slate-900"></h4>
-          <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${pillClass}"></span>
-        </div>
-        <p class="text-xs text-slate-600 doc-meta hidden"></p>
-        <p class="text-xs leading-relaxed text-slate-800 doc-note"></p>
-      `;
-      card.querySelector("h4").textContent = doc.doc_type;
-      card.querySelector("span.rounded-full").textContent = pillText;
-      const metaParts = [];
-      if (doc.extracted_name) metaParts.push(`Name: ${doc.extracted_name}`);
-      if (doc.expiry_date) metaParts.push(`Valid till: ${doc.expiry_date}`);
-      const metaEl = card.querySelector(".doc-meta");
-      if (metaParts.length > 0) {
-        metaEl.textContent = metaParts.join(" • ");
-        metaEl.classList.remove("hidden");
+    const docsList = report.document_findings || [];
+    if (docsList.length === 0) {
+      documentsCard.classList.add("hidden");
+    } else {
+      documentsCard.classList.remove("hidden");
+      documentsHeading.textContent = isGuideMode
+        ? "Documents to Keep Ready"
+        : "Your Checked Documents";
+      for (const doc of docsList) {
+        const card = document.createElement("article");
+        card.className = "rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5";
+        const pillClass = isGuideMode
+          ? "bg-indigo-100 text-indigo-800 border-indigo-200"
+          : statusPillClass(doc.status);
+        const pillText = isGuideMode ? "Needed" : friendlyDocStatus(doc.status);
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-slate-900"></h4>
+            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${pillClass}"></span>
+          </div>
+          <p class="text-xs text-slate-600 doc-meta hidden"></p>
+          <p class="text-xs leading-relaxed text-slate-800 doc-note"></p>
+        `;
+        card.querySelector("h4").textContent = doc.doc_type;
+        card.querySelector("span.rounded-full").textContent = pillText;
+        const metaParts = [];
+        if (doc.extracted_name) metaParts.push(`Name: ${doc.extracted_name}`);
+        if (doc.expiry_date) metaParts.push(`Valid till: ${doc.expiry_date}`);
+        const metaEl = card.querySelector(".doc-meta");
+        if (metaParts.length > 0) {
+          metaEl.textContent = metaParts.join(" • ");
+          metaEl.classList.remove("hidden");
+        }
+        card.querySelector(".doc-note").textContent = doc.discrepancy_note;
+        documentsGrid.appendChild(card);
       }
-      card.querySelector(".doc-note").textContent = doc.discrepancy_note;
-      documentsGrid.appendChild(card);
     }
 
     schemesContainer.innerHTML = "";
@@ -535,6 +541,15 @@
       card.className = "print-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3";
 
       const portal = cleanPortalDisplay(scheme.portal_source);
+      const badgeClass =
+        isGuideMode && scheme.readiness !== "INELIGIBLE"
+          ? "bg-indigo-100 text-indigo-800 border-indigo-200"
+          : statusPillClass(scheme.readiness);
+      const badgeLabel =
+        isGuideMode && scheme.readiness !== "INELIGIBLE"
+          ? "Eligible — See Docs"
+          : friendlyReadiness(scheme.readiness);
+
       const header = document.createElement("div");
       header.className = "flex flex-wrap items-start justify-between gap-2";
       header.innerHTML = `
@@ -543,7 +558,7 @@
           <a target="_blank" rel="noopener noreferrer" class="hidden text-xs font-medium text-indigo-700 underline"></a>
         </div>
         <div class="flex items-center gap-2">
-          <span class="rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusPillClass(scheme.readiness)}"></span>
+          <span class="rounded-full border px-2.5 py-0.5 text-xs font-bold ${badgeClass}"></span>
           <span class="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800"></span>
         </div>
       `;
@@ -555,9 +570,25 @@
         portalLink.classList.remove("hidden");
       }
       const spans = header.querySelectorAll("span");
-      spans[0].textContent = friendlyReadiness(scheme.readiness);
+      spans[0].textContent = badgeLabel;
       spans[1].textContent = `₹${Number(scheme.annual_benefit_inr || 0).toLocaleString("en-IN")}/yr`;
       card.appendChild(header);
+
+      if (scheme.required_documents?.length) {
+        const docsBox = document.createElement("div");
+        docsBox.className = "rounded-xl bg-slate-50 border border-slate-200 p-3.5";
+        docsBox.innerHTML = `<p class="text-xs font-bold uppercase tracking-wide text-slate-700">Documents Needed for This Scheme</p>`;
+        const ul = document.createElement("ul");
+        ul.className = "mt-2 flex flex-wrap gap-2";
+        for (const docName of scheme.required_documents) {
+          const li = document.createElement("li");
+          li.className = "rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800";
+          li.textContent = `📄 ${docName}`;
+          ul.appendChild(li);
+        }
+        docsBox.appendChild(ul);
+        card.appendChild(docsBox);
+      }
 
       if (scheme.cure_steps?.length) {
         const cureDiv = document.createElement("div");
@@ -936,19 +967,20 @@
       "*What To Do Next:*",
     ];
     for (const scheme of lastAuditReport.schemes || []) {
-      lines.push(`\n• *${cleanSchemeName(scheme.scheme_name)}* (${friendlyReadiness(scheme.readiness)})`);
+      const statusTxt =
+        !lastAuditHadDocs && scheme.readiness !== "INELIGIBLE"
+          ? "Eligible"
+          : friendlyReadiness(scheme.readiness);
+      lines.push(`\n• *${cleanSchemeName(scheme.scheme_name)}* (${statusTxt})`);
+      if (scheme.required_documents?.length) {
+        lines.push(`  Documents Needed: ${scheme.required_documents.join(", ")}`);
+      }
       for (const step of (scheme.cure_steps || []).slice(0, 3)) {
         lines.push(`  - ${step}`);
       }
     }
     const url = `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
     window.open(url, "_blank", "noopener,noreferrer");
-  });
-
-  copyJsonBtn.addEventListener("click", async () => {
-    if (!lastAuditReport) return;
-    await navigator.clipboard.writeText(JSON.stringify(lastAuditReport, null, 2));
-    setStatus("Copied CSC operator data to clipboard.");
   });
 
   printPacketBtn.addEventListener("click", () => {

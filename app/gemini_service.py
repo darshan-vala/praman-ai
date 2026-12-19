@@ -500,17 +500,18 @@ def run_stateless_audit(
             f"Audit Date (Today): {today_iso}",
             f"Uploaded Document Count: {len(images)}",
             "Inspect all uploaded document images and any vernacular voice transcript/note.",
-            "Use google_search against .gov.in portals (mahadbt.maharashtra.gov.in, myscheme.gov.in, mysy.guj.nic.in, pmjay.gov.in) to verify current rules and benefits.",
+            "Use google_search against the citizen's specific state government .gov.in / .nic.in portals (e.g., digitalgujarat.gov.in, mysy.guj.nic.in, ikhedut.gujarat.gov.in, mahadbt.maharashtra.gov.in, aaplesarkar.maharashtra.gov.in) plus central portals (myscheme.gov.in, scholarships.gov.in, pmjay.gov.in) to verify current rules and benefits.",
             "Use code_execution (Python) for all date expiration checks (e.g. FY March 31 cutoffs), income cap math, and Guntha-to-Hectare conversions.",
         ]
     else:
         audit_prompt_lines = [
             f"Audit Date (Today): {today_iso}",
             "Uploaded Document Count: 0",
-            "MODE: NO-DOCUMENT SCHEME & DOCUMENT GUIDE. The citizen has NOT uploaded any documents yet because they want to know which schemes match them and what exact documents they need to collect.",
-            "Use google_search against official .gov.in / .nic.in portals (myscheme.gov.in and relevant state portals) to find the 2-3 best matching schemes and exact required documents.",
-            "List each required document in `document_findings` with status='INCOMPLETE' and a short plain sentence in `discrepancy_note` saying where to get it or what mistake to avoid.",
-            "List 2-3 common rejection mistakes to avoid in `cross_doc_conflicts`.",
+            "MODE: NO-DOCUMENT SCHEME & DOCUMENT GUIDE. The citizen has NOT uploaded any photos yet — do NOT assume they lack these certificates; they just want to know which schemes fit them and WHICH documents are needed for EACH scheme.",
+            "Use google_search against the citizen's specific state government .gov.in / .nic.in portals (e.g., digitalgujarat.gov.in, mysy.guj.nic.in, ikhedut.gujarat.gov.in, mahadbt.maharashtra.gov.in, aaplesarkar.maharashtra.gov.in, or the detected state's official portal) plus central portals (myscheme.gov.in, scholarships.gov.in) to find the 2-3 best matching schemes and exact required documents per scheme.",
+            "For EVERY scheme, populate `required_documents` with the 3-6 exact documents needed for THAT scheme.",
+            "Keep `document_findings` empty [] since no document images were uploaded to audit.",
+            "List 2-3 quick things to double-check on their papers in `cross_doc_conflicts`.",
             "Use code_execution (Python) to verify income/age/mark limits mentioned by the citizen or sum the yearly scheme benefits.",
         ]
     if audio_transcript:
@@ -589,7 +590,7 @@ def run_stateless_audit(
     stage2_prompt = (
         "Given this verified Stage 1 forensic audit JSON, generate ONLY the compact vernacular "
         "summary (`citizen_summary_vernacular`), `detected_language`, and localized `scheme_packets` "
-        "(exact matching `scheme_name`, bilingual `cure_steps`, and 5-8 CSC `prefilled_fields`).\n\n"
+        "(exact matching `scheme_name`, localized `required_documents` for each scheme, bilingual `cure_steps`, and 5-6 CSC `prefilled_fields`).\n\n"
         f"Stage 1 Forensic Audit JSON:\n{json.dumps(draft.model_dump(), ensure_ascii=False)}"
     )
 

@@ -291,10 +291,11 @@ class PramanAITestCase(unittest.TestCase):
                         "scheme_name": "Mukhyamantri Yuva Swavalamban Yojana (MYSY)",
                         "portal_source": "https://mysy.guj.nic.in",
                         "annual_benefit_inr": 50000,
-                        "readiness": "CURABLE_WITH_ACTION",
+                        "readiness": "NEEDS_VERIFICATION",
                         "python_math_proof": "Income cap is Rs. 6,00,000/yr and Std 12 cutoff is 80 percentile.",
-                        "blockers": ["Documents need to be collected first."],
-                        "cure_steps": ["Collect income certificate and Std 12 marksheet."],
+                        "required_documents": ["Income Certificate", "Std 12 Marksheet", "Aadhaar-linked Bank Passbook"],
+                        "blockers": [],
+                        "cure_steps": ["Keep income certificate and Std 12 marksheet ready."],
                         "prefilled_fields": [],
                     }
                 ],
@@ -308,7 +309,8 @@ class PramanAITestCase(unittest.TestCase):
                 "scheme_packets": [
                     {
                         "scheme_name": "Mukhyamantri Yuva Swavalamban Yojana (MYSY)",
-                        "cure_steps": ["મામલતદાર કચેરીથી આવકનો દાખલો કઢાવો."],
+                        "required_documents": ["આવકનો દાખલો (Income Certificate)", "ધોરણ ૧૨ માર્કશીટ (Std 12 Marksheet)"],
+                        "cure_steps": ["આવકનો દાખલો અને માર્કશીટ તૈયાર રાખો."],
                         "prefilled_fields": [{"field_name": "Portal", "field_value": "mysy.guj.nic.in"}],
                     }
                 ],
@@ -336,6 +338,8 @@ class PramanAITestCase(unittest.TestCase):
         self.assertIsNotNone(report.decision_gate)
         self.assertEqual(report.decision_gate.verdict, "COLLECT_DOCS")
         self.assertEqual(report.total_potential_benefit_inr, 50000)
+        self.assertEqual(len(report.schemes[0].required_documents), 2)
+        self.assertIn("આવકનો દાખલો", report.schemes[0].required_documents[0])
 
 
 if __name__ == "__main__":

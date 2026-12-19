@@ -51,6 +51,7 @@ class SchemeAssessment(BaseModel):
     annual_benefit_inr: int = Field(ge=0)
     readiness: SchemeReadiness
     python_math_proof: str
+    required_documents: list[str] = Field(default_factory=list)
     blockers: list[str]
     cure_steps: list[str]
     prefilled_fields: dict[str, str]
@@ -87,6 +88,10 @@ class SchemeDraftLLM(BaseModel):
     readiness: SchemeReadiness = Field(description="Current submission readiness status.")
     python_math_proof: str = Field(
         description="Deterministic Python verification summary (FY date cutoff math, income limit check, or Guntha-to-Hectare conversion)."
+    )
+    required_documents: list[str] = Field(
+        default_factory=list,
+        description="3-6 exact documents needed to apply for this specific scheme (e.g., Income Certificate, Std 12 Marksheet, Aadhaar-linked Bank Passbook).",
     )
     blockers: list[str] = Field(default_factory=list, description="Specific rejection traps blocking instant approval.")
     cure_steps: list[str] = Field(default_factory=list, description="Concrete ordered actions to fix blockers before submission.")
@@ -135,6 +140,10 @@ class SchemeLocalizationDelta(BaseModel):
 
     scheme_name: str = Field(
         description="Exact scheme_name matching Stage 1 ForensicAuditDraft."
+    )
+    required_documents: list[str] = Field(
+        default_factory=list,
+        description="3-6 exact documents needed for THIS scheme, written in citizen's detected_language with short English name in brackets.",
     )
     cure_steps: list[str] = Field(
         default_factory=list,
@@ -191,6 +200,11 @@ def merge_forensic_and_vernacular(
             if matched_delta and matched_delta.cure_steps
             else scheme.cure_steps
         )
+        required_documents = (
+            matched_delta.required_documents
+            if matched_delta and matched_delta.required_documents
+            else scheme.required_documents
+        )
 
         if scheme.readiness in ("READY", "CURABLE_WITH_ACTION", "NEEDS_VERIFICATION"):
             computed_total += max(0, scheme.annual_benefit_inr)
@@ -202,6 +216,7 @@ def merge_forensic_and_vernacular(
                 annual_benefit_inr=scheme.annual_benefit_inr,
                 readiness=scheme.readiness,
                 python_math_proof=scheme.python_math_proof,
+                required_documents=required_documents,
                 blockers=scheme.blockers,
                 cure_steps=cure_steps,
                 prefilled_fields=prefilled_dict,
@@ -240,6 +255,7 @@ def hydrate_audit_report(packet: VernacularPacketLLM) -> AuditReport:
                 annual_benefit_inr=scheme.annual_benefit_inr,
                 readiness=scheme.readiness,
                 python_math_proof=scheme.python_math_proof,
+                required_documents=scheme.required_documents,
                 blockers=scheme.blockers,
                 cure_steps=scheme.cure_steps,
                 prefilled_fields=prefilled_dict,
