@@ -4,6 +4,7 @@ Built for the **Google Gemini 4 Sprint (Pune, Dec 19–20, 2026)** — **`AI for
 
 - **Live App (Google Cloud Run):** https://praman-ai-453379950020.asia-south1.run.app
 - **Source Repo:** https://github.com/darshan-vala/praman-ai
+- **Technical Architecture & API Reference (PDF):** [PramanAI_Technical_Architecture_Reference.pdf](./PramanAI_Technical_Architecture_Reference.pdf)
 
 **PramanAI** is a mobile-first, zero-data-retention web app for everyday Indian citizens across **all states and Indian languages**. Citizens can either **just speak or type what they need (zero photos required)** to discover eligible state/central schemes and the exact documents needed for each scheme, **or upload 1–5 regional-language/English document photos** (with on-device Aadhaar/PII blur) to catch hidden rejection traps **before** visiting a CSC / Seva Kendra.
 
