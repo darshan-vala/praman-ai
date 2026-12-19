@@ -21,7 +21,6 @@
   const citizenNote = document.getElementById("citizenNote");
 
   const demoPresetBtn = document.getElementById("demoPresetBtn");
-  const demoStatusText = document.getElementById("demoStatusText");
   const auditForm = document.getElementById("auditForm");
   const submitBtn = document.getElementById("submitBtn");
   const statusMessage = document.getElementById("statusMessage");
@@ -97,13 +96,7 @@
       const resp = await fetch("/api/v1/demo-assets");
       if (!resp.ok) return;
       const data = await resp.json();
-      if (data.ready) {
-        demoStatusText.textContent = "Sample Maharashtra documents ready to test.";
-        demoPresetBtn.disabled = false;
-      } else {
-        demoStatusText.textContent = "Sample documents are not loaded yet. Upload your own photos below.";
-        demoPresetBtn.disabled = true;
-      }
+      demoPresetBtn.disabled = !data.ready;
     } catch {
       // Ignore silent status probe errors
     }
@@ -574,6 +567,13 @@
       spans[1].textContent = `₹${Number(scheme.annual_benefit_inr || 0).toLocaleString("en-IN")}/yr`;
       card.appendChild(header);
 
+      if (scheme.exclusivity_note && scheme.exclusivity_note.trim()) {
+        const exclBox = document.createElement("p");
+        exclBox.className = "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-950";
+        exclBox.textContent = `⚠️ ${scheme.exclusivity_note.trim()}`;
+        card.appendChild(exclBox);
+      }
+
       if (scheme.required_documents?.length) {
         const docsBox = document.createElement("div");
         docsBox.className = "rounded-xl bg-slate-50 border border-slate-200 p-3.5";
@@ -617,7 +617,7 @@
 
         const summary = document.createElement("summary");
         summary.className = "cursor-pointer select-none px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:text-indigo-800";
-        summary.textContent = "Show CSC / Maha e-Seva Operator Details";
+        summary.textContent = "Show CSC / Seva Kendra Operator Details";
         details.appendChild(summary);
 
         const body = document.createElement("div");
@@ -972,6 +972,9 @@
           ? "Eligible"
           : friendlyReadiness(scheme.readiness);
       lines.push(`\n• *${cleanSchemeName(scheme.scheme_name)}* (${statusTxt})`);
+      if (scheme.exclusivity_note && scheme.exclusivity_note.trim()) {
+        lines.push(`  ⚠️ ${scheme.exclusivity_note.trim()}`);
+      }
       if (scheme.required_documents?.length) {
         lines.push(`  Documents Needed: ${scheme.required_documents.join(", ")}`);
       }

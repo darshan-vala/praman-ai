@@ -52,6 +52,7 @@ class SchemeAssessment(BaseModel):
     readiness: SchemeReadiness
     python_math_proof: str
     required_documents: list[str] = Field(default_factory=list)
+    exclusivity_note: str | None = None
     blockers: list[str]
     cure_steps: list[str]
     prefilled_fields: dict[str, str]
@@ -92,6 +93,10 @@ class SchemeDraftLLM(BaseModel):
     required_documents: list[str] = Field(
         default_factory=list,
         description="3-6 exact documents needed to apply for this specific scheme (e.g., Income Certificate, Std 12 Marksheet, Aadhaar-linked Bank Passbook).",
+    )
+    exclusivity_note: str | None = Field(
+        default=None,
+        description="Set ONLY if verified official rules forbid combining this scheme with another listed/similar scheme (e.g., 'Cannot combine with other scholarships — choose only one'). Otherwise null.",
     )
     blockers: list[str] = Field(default_factory=list, description="Specific rejection traps blocking instant approval.")
     cure_steps: list[str] = Field(default_factory=list, description="Concrete ordered actions to fix blockers before submission.")
@@ -144,6 +149,10 @@ class SchemeLocalizationDelta(BaseModel):
     required_documents: list[str] = Field(
         default_factory=list,
         description="3-6 exact documents needed for THIS scheme, written in citizen's detected_language with short English name in brackets.",
+    )
+    exclusivity_note: str | None = Field(
+        default=None,
+        description="ONLY if Stage 1 reported an exclusivity_note for this scheme, translate it into one short plain sentence in citizen's detected_language. Otherwise null.",
     )
     cure_steps: list[str] = Field(
         default_factory=list,
@@ -205,6 +214,13 @@ def merge_forensic_and_vernacular(
             if matched_delta and matched_delta.required_documents
             else scheme.required_documents
         )
+        exclusivity_note = (
+            matched_delta.exclusivity_note
+            if matched_delta and matched_delta.exclusivity_note
+            else scheme.exclusivity_note
+        )
+        if exclusivity_note is not None:
+            exclusivity_note = exclusivity_note.strip() or None
 
         if scheme.readiness in ("READY", "CURABLE_WITH_ACTION", "NEEDS_VERIFICATION"):
             computed_total += max(0, scheme.annual_benefit_inr)
@@ -217,6 +233,7 @@ def merge_forensic_and_vernacular(
                 readiness=scheme.readiness,
                 python_math_proof=scheme.python_math_proof,
                 required_documents=required_documents,
+                exclusivity_note=exclusivity_note,
                 blockers=scheme.blockers,
                 cure_steps=cure_steps,
                 prefilled_fields=prefilled_dict,
@@ -256,6 +273,7 @@ def hydrate_audit_report(packet: VernacularPacketLLM) -> AuditReport:
                 readiness=scheme.readiness,
                 python_math_proof=scheme.python_math_proof,
                 required_documents=scheme.required_documents,
+                exclusivity_note=(scheme.exclusivity_note.strip() or None) if scheme.exclusivity_note else None,
                 blockers=scheme.blockers,
                 cure_steps=scheme.cure_steps,
                 prefilled_fields=prefilled_dict,

@@ -590,7 +590,7 @@ def run_stateless_audit(
     stage2_prompt = (
         "Given this verified Stage 1 forensic audit JSON, generate ONLY the compact vernacular "
         "summary (`citizen_summary_vernacular`), `detected_language`, and localized `scheme_packets` "
-        "(exact matching `scheme_name`, localized `required_documents` for each scheme, bilingual `cure_steps`, and 5-6 CSC `prefilled_fields`).\n\n"
+        "(exact matching `scheme_name`, localized `required_documents` for each scheme, localized `exclusivity_note` ONLY if Stage 1 set one else null, bilingual `cure_steps`, and 5-6 CSC `prefilled_fields`).\n\n"
         f"Stage 1 Forensic Audit JSON:\n{json.dumps(draft.model_dump(), ensure_ascii=False)}"
     )
 

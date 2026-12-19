@@ -294,6 +294,7 @@ class PramanAITestCase(unittest.TestCase):
                         "readiness": "NEEDS_VERIFICATION",
                         "python_math_proof": "Income cap is Rs. 6,00,000/yr and Std 12 cutoff is 80 percentile.",
                         "required_documents": ["Income Certificate", "Std 12 Marksheet", "Aadhaar-linked Bank Passbook"],
+                        "exclusivity_note": "Cannot be combined with another scholarship — pick only one.",
                         "blockers": [],
                         "cure_steps": ["Keep income certificate and Std 12 marksheet ready."],
                         "prefilled_fields": [],
@@ -310,6 +311,7 @@ class PramanAITestCase(unittest.TestCase):
                     {
                         "scheme_name": "Mukhyamantri Yuva Swavalamban Yojana (MYSY)",
                         "required_documents": ["આવકનો દાખલો (Income Certificate)", "ધોરણ ૧૨ માર્કશીટ (Std 12 Marksheet)"],
+                        "exclusivity_note": "આ શિષ્યવૃત્તિ અન્ય શિષ્યવૃત્તિ સાથે ન લઈ શકાય — ફક્ત એક જ પસંદ કરો.",
                         "cure_steps": ["આવકનો દાખલો અને માર્કશીટ તૈયાર રાખો."],
                         "prefilled_fields": [{"field_name": "Portal", "field_value": "mysy.guj.nic.in"}],
                     }
@@ -340,6 +342,7 @@ class PramanAITestCase(unittest.TestCase):
         self.assertEqual(report.total_potential_benefit_inr, 50000)
         self.assertEqual(len(report.schemes[0].required_documents), 2)
         self.assertIn("આવકનો દાખલો", report.schemes[0].required_documents[0])
+        self.assertIn("શિષ્યવૃત્તિ", report.schemes[0].exclusivity_note or "")
 
 
 if __name__ == "__main__":
