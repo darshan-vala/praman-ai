@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PramanAI — Welfare Document Forensic Auditor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .print-card { break-inside: avoid; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+    }
+    canvas.redact-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <header class="bg-indigo-950 text-white shadow-sm no-print">
+    <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400 font-bold text-indigo-950">प्र</span>
+          <h1 class="text-lg font-bold tracking-tight sm:text-xl">PramanAI</h1>
+        </div>
+        <p class="mt-0.5 text-xs text-indigo-200">
+          Stateless Welfare Document Audit &amp; CSC Fast-Track Packet (Marathi / Hindi / Gujarati)
+        </p>
+      </div>
+      <span class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
+        Zero Data Retention
+      </span>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-4xl px-4 py-6 space-y-6">
+    <!-- Input & Privacy Canvas Section -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">1. Citizen Packet Intake</h2>
+          <p class="text-xs text-slate-600">
+            Upload 1–5 documents (7/12 Utara, Income, Caste, Aadhaar, CAP). Mask Aadhaar/photos locally before upload.
+          </p>
+        </div>
+        <button
+          id="demoPresetBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Load Sample Packet
+        </button>
+      </div>
+      <p id="demoStatusText" class="mt-2 text-xs text-slate-500"></p>
+
+      <form id="auditForm" class="mt-4 space-y-5" aria-labelledby="formHeading">
+        <span id="formHeading" class="sr-only">Citizen Document Forensic Audit Form</span>
+
+        <fieldset class="space-y-3">
+          <legend class="text-sm font-semibold text-slate-800">Document Photos (1 to 5 pages)</legend>
+          <label
+            for="docFiles"
+            class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40"
+          >
+            <span class="text-sm font-medium text-indigo-700">Tap to take photo or select document images</span>
+            <span class="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP • Resized &amp; masked in browser memory</span>
+            <input
+              id="docFiles"
+              name="images"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              class="sr-only"
+            >
+          </label>
+
+          <!-- Thumbnail selector -->
+          <div id="docTabs" class="hidden flex flex-wrap gap-2"></div>
+
+          <!-- Client-Side HTML5 Canvas PII Blur Editor -->
+          <div id="canvasEditorCard" class="hidden rounded-xl border border-slate-200 bg-slate-900/5 p-3 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <input
+                  id="piiBlurToggle"
+                  type="checkbox"
+                  checked
+                  class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                >
+                <label for="piiBlurToggle" class="text-xs font-semibold text-slate-800">
+                  Enable Canvas PII Blur Brush (paint over Aadhaar digits / photo)
+                </label>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  id="autoMaskBtn"
+                  type="button"
+                  class="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  Auto-Mask Aadhaar Strip
+                </button>
+                <button
+                  id="resetMaskBtn"
+                  type="button"
+                  class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Reset Page Blur
+                </button>
+              </div>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-slate-300 bg-slate-950/5 flex justify-center">
+              <canvas id="piiCanvas" class="redact-canvas max-h-96 max-w-full"></canvas>
+            </div>
+            <p class="text-[11px] text-slate-600">
+              Privacy-by-Design: Blurred regions are baked into pixels in your browser before sending to PramanAI.
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-3">
+          <legend class="text-sm font-semibold text-slate-800">Vernacular Voice Note &amp; Context (Optional)</legend>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-200 p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-700">Voice Note (Marathi / Hindi / Gujarati)</span>
+                <span id="recordBadge" class="hidden rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">Recording…</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="recordBtn"
+                  type="button"
+                  class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  Start Mic Recording
+                </button>
+                <label
+                  for="audioFile"
+                  class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Upload Audio
+                </label>
+                <input id="audioFile" name="audio" type="file" accept="audio/*" class="sr-only">
+              </div>
+              <p id="audioStatus" class="text-xs text-slate-500">No audio attached.</p>
+              <audio id="audioPreview" controls class="hidden w-full h-8"></audio>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-3 space-y-1.5">
+              <label for="citizenNote" class="block text-xs font-semibold text-slate-700">
+                Citizen / CSC Operator Note
+              </label>
+              <textarea
+                id="citizenNote"
+                name="note"
+                rows="3"
+                placeholder="e.g., Applying for Namo Shetkari + MahaDBT scholarship for engineering CAP admission..."
+                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+              ></textarea>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="space-y-2">
+          <legend class="text-sm font-semibold text-slate-800">Audit Depth</legend>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label for="depthFast" class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5 text-xs has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+              <input id="depthFast" type="radio" name="thinking_level" value="medium" checked class="h-4 w-4 text-indigo-700 focus:ring-indigo-500">
+              <span>
+                <span class="block font-semibold text-slate-900">Fast Demo (~40s)</span>
+                <span class="text-[11px] text-slate-600">Gemini 4 Carbon (medium) + Search + Python</span>
+              </span>
+            </label>
+            <label for="depthDeep" class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+              <input id="depthDeep" type="radio" name="thinking_level" value="high" class="h-4 w-4 text-indigo-700 focus:ring-indigo-500">
+              <span>
+                <span class="block font-semibold text-slate-900">Deep Forensic (~2m)</span>
+                <span class="text-[11px] text-slate-600">Gemini 4 Carbon (high) multi-pass verification</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <p id="statusMessage" role="status" aria-live="polite" class="text-xs font-medium text-slate-600"></p>
+          <button
+            id="submitBtn"
+            type="submit"
+            class="w-full rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-indigo-400 sm:w-auto"
+          >
+            Run Forensic Audit
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Live Audit Progress Card -->
+    <section
+      id="progressCard"
+      aria-live="polite"
+      class="hidden rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm no-print space-y-4"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" aria-hidden="true"></span>
+          <h2 class="text-sm font-bold text-slate-900">Live Gemini 4 Forensic Pipeline</h2>
+        </div>
+        <span id="progressTimer" class="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-semibold text-slate-700">00:00</span>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+          <div id="progressBar" class="h-full rounded-full bg-indigo-600 transition-all duration-500 ease-out" style="width: 6%;"></div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <p id="progressLabel" class="font-medium text-indigo-800">Initializing stateless Gemini 4 session (store=False)...</p>
+          <span id="progressPercent" class="font-mono font-semibold text-slate-600">6%</span>
+        </div>
+      </div>
+
+      <ol id="stageList" class="grid gap-2 sm:grid-cols-2">
+        <li data-stage="audio" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">1</span>
+          <span>Voice Note Transcription (Hydrogen)</span>
+        </li>
+        <li data-stage="search" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">2</span>
+          <span>.gov.in Rules Check (Google Search)</span>
+        </li>
+        <li data-stage="code" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">3</span>
+          <span>Date &amp; Guntha Math (Python Exec)</span>
+        </li>
+        <li data-stage="packet" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">4</span>
+          <span>Vernacular CSC Packet (Hydrogen)</span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Results / CSC Fast-Track Packet Section -->
+    <section id="resultsSection" class="hidden space-y-5">
+      <!-- Top Summary Banner -->
+      <div class="print-card rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">CSC / Maha e-Seva Fast-Track Packet</span>
+              <span id="langBadge" class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800"></span>
+            </div>
+            <h2 class="text-lg font-bold text-slate-900">Forensic Eligibility &amp; Rejection Trap Audit</h2>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
+            <div class="text-[11px] font-medium text-emerald-800">Total Potential Annual Benefit</div>
+            <div id="totalBenefit" class="text-xl font-extrabold text-emerald-700">₹0</div>
+          </div>
+        </div>
+
+        <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Citizen Summary (Vernacular)</h3>
+          <p id="vernacularSummary" class="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-900"></p>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-2 no-print">
+          <button
+            id="copyJsonBtn"
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Copy Operator JSON
+          </button>
+          <button
+            id="printPacketBtn"
+            type="button"
+            class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Print Fast-Track Packet
+          </button>
+        </div>
+      </div>
+
+      <!-- Cross-Doc Conflicts -->
+      <div id="conflictsCard" class="print-card rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-rose-900">Hidden Rejection Traps &amp; Cross-Document Conflicts</h3>
+        <ul id="conflictsList" class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-rose-900"></ul>
+      </div>
+
+      <!-- Document Findings -->
+      <div class="print-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Document-by-Document Audit</h3>
+        <div id="documentsGrid" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
+      </div>
+
+      <!-- Schemes & Operator Pre-filled Fields -->
+      <div class="space-y-4">
+        <h3 class="text-sm font-bold text-slate-900">Scheme Verification, Python Math Proof &amp; Pre-Filled Operator Fields</h3>
+        <div id="schemesContainer" class="space-y-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
