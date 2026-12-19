@@ -381,7 +381,7 @@ def _run_forensic_stage_streaming(
                     progress_cb,
                     "search",
                     42,
-                    "Verifying scheme rules & URLs on .gov.in portals (Google Search)...",
+                    "Checking latest government scheme rules...",
                 )
             elif step_type == "code_execution_call" and not seen_code:
                 seen_code = True
@@ -389,7 +389,7 @@ def _run_forensic_stage_streaming(
                     progress_cb,
                     "code",
                     58,
-                    "Running deterministic date, income & Guntha→Hectare checks (Python)...",
+                    "Checking dates, income limits & land area...",
                 )
             elif step_type == "thought" and not seen_thought:
                 seen_thought = True
@@ -397,7 +397,7 @@ def _run_forensic_stage_streaming(
                     progress_cb,
                     "reasoning",
                     70,
-                    "Cross-checking documents for hidden rejection traps...",
+                    "Looking for common mistakes that cause rejection...",
                 )
             elif step_type == "model_output" and not seen_output:
                 seen_output = True
@@ -405,7 +405,7 @@ def _run_forensic_stage_streaming(
                     progress_cb,
                     "output",
                     80,
-                    "Finalizing structured forensic audit findings...",
+                    "Checking which schemes you can apply for...",
                 )
         elif event_type == "step.stop":
             step = getattr(event, "step", None)
@@ -467,7 +467,7 @@ def run_stateless_audit(
             progress_cb,
             "audio",
             10,
-            "Transcribing vernacular voice note (Gemini Transcribe · 88 langs)...",
+            "Listening to your voice note...",
         )
         try:
             audio_transcript = _transcribe_audio_stateless(sdk_client, audio[0], audio[1])
@@ -475,7 +475,7 @@ def run_stateless_audit(
                 progress_cb,
                 "audio",
                 22,
-                "Voice note transcribed.",
+                "Voice note understood.",
             )
         except Exception as exc:
             raise AuditServiceError(f"Audio transcription stage ({TRANSCRIBE_MODEL}) failed: {exc}") from exc
@@ -508,7 +508,7 @@ def run_stateless_audit(
         progress_cb,
         "forensic",
         28,
-        f"Auditing {len(images)} document(s) with Gemini 4 Carbon ({normalized_level})...",
+        f"Reading {len(images)} document(s)...",
     )
 
     try:
@@ -548,7 +548,7 @@ def run_stateless_audit(
         progress_cb,
         "packet",
         85,
-        "Running calibrated Decisions API policy gate (gemini-decision-1)...",
+        "Checking if your documents are ready to submit...",
     )
     decision_gate = _evaluate_submission_gate(sdk_client, draft)
 
@@ -556,7 +556,7 @@ def run_stateless_audit(
         progress_cb,
         "packet",
         90,
-        "Generating vernacular checklist & CSC Fast-Track Packet (Gemini 4 Hydrogen)...",
+        "Writing simple next steps in your language...",
     )
 
     delta_schema = normalize_interactions_schema(VernacularDeltaLLM.model_json_schema())
@@ -589,5 +589,5 @@ def run_stateless_audit(
 
     report = merge_forensic_and_vernacular(draft, delta)
     report.decision_gate = decision_gate
-    _emit_progress(progress_cb, "done", 100, "Forensic audit complete.")
+    _emit_progress(progress_cb, "done", 100, "Document check complete!")
     return report

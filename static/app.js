@@ -50,8 +50,7 @@
   const totalBenefit = document.getElementById("totalBenefit");
   const decisionGateBar = document.getElementById("decisionGateBar");
   const decisionVerdict = document.getElementById("decisionVerdict");
-  const decisionConfidence = document.getElementById("decisionConfidence");
-  const decisionMeta = document.getElementById("decisionMeta");
+  const decisionNote = document.getElementById("decisionNote");
   const vernacularSummary = document.getElementById("vernacularSummary");
   const listenBtn = document.getElementById("listenBtn");
   const ttsPlayer = document.getElementById("ttsPlayer");
@@ -88,11 +87,10 @@
       if (!resp.ok) return;
       const data = await resp.json();
       if (data.ready) {
-        demoStatusText.textContent = `Demo ready (${data.available_files.join(", ")})`;
+        demoStatusText.textContent = "Sample Maharashtra documents ready to test.";
         demoPresetBtn.disabled = false;
       } else {
-        demoStatusText.textContent =
-          "Demo preset waiting for fixtures in demo_assets/ (7_12_utara.jpg, income_cert.jpg, caste_and_cap.jpg, ramesh_marathi.mp3).";
+        demoStatusText.textContent = "Sample documents are not loaded yet. Upload your own photos below.";
         demoPresetBtn.disabled = true;
       }
     } catch {
@@ -344,6 +342,79 @@
     }
   }
 
+  function friendlyDocStatus(status) {
+    switch (status) {
+      case "VALID":
+        return "OK";
+      case "EXPIRED":
+        return "Expired";
+      case "MISMATCH":
+        return "Name Mismatch";
+      case "INCOMPLETE":
+        return "Missing Info";
+      case "UNREADABLE":
+        return "Unclear Photo";
+      default:
+        return "Check Needed";
+    }
+  }
+
+  function friendlyReadiness(readiness) {
+    switch (readiness) {
+      case "READY":
+        return "Ready to Apply";
+      case "CURABLE_WITH_ACTION":
+        return "Fix Needed First";
+      case "INELIGIBLE":
+        return "Not Eligible";
+      case "NEEDS_VERIFICATION":
+        return "Needs Check";
+      default:
+        return "Check Needed";
+    }
+  }
+
+  function friendlyDecision(verdict) {
+    switch (verdict) {
+      case "SUBMIT_NOW":
+        return {
+          label: "Ready to Apply",
+          note: "Your documents look good. You can submit your application now.",
+          barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950",
+          pillClass: "rounded-full bg-emerald-600 px-3 py-0.5 text-xs font-extrabold text-white",
+        };
+      case "HOLD_FOR_CURE":
+        return {
+          label: "Fix Documents First",
+          note: "You can get these benefits, but fix the problems below first so your form is not rejected.",
+          barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950",
+          pillClass: "rounded-full bg-amber-600 px-3 py-0.5 text-xs font-extrabold text-white",
+        };
+      default:
+        return {
+          label: "Not Eligible Yet",
+          note: "Based on these documents, you do not currently qualify for these schemes.",
+          barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-950",
+          pillClass: "rounded-full bg-rose-600 px-3 py-0.5 text-xs font-extrabold text-white",
+        };
+    }
+  }
+
+  function cleanSchemeName(name) {
+    return String(name || "").split("','")[0].trim();
+  }
+
+  function cleanPortalDisplay(portalSource) {
+    const match = (portalSource || "").match(/https?:\/\/[^\s,;)]+/i);
+    if (!match) return { href: "", label: "" };
+    try {
+      const parsed = new URL(match[0]);
+      return { href: match[0], label: parsed.hostname.replace(/^www\./, "") };
+    } catch {
+      return { href: match[0], label: match[0] };
+    }
+  }
+
   function renderReport(report) {
     lastAuditReport = report;
     if (cachedTtsUrl) {
@@ -361,21 +432,11 @@
     vernacularSummary.textContent = report.citizen_summary_vernacular || "";
 
     if (report.decision_gate) {
-      const gate = report.decision_gate;
-      decisionGateBar.classList.remove("hidden");
-      if (gate.verdict === "SUBMIT_NOW") {
-        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-950";
-        decisionVerdict.className = "rounded-full bg-emerald-600 px-2.5 py-0.5 font-extrabold text-white";
-      } else if (gate.verdict === "HOLD_FOR_CURE") {
-        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950";
-        decisionVerdict.className = "rounded-full bg-amber-600 px-2.5 py-0.5 font-extrabold text-white";
-      } else {
-        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950";
-        decisionVerdict.className = "rounded-full bg-rose-600 px-2.5 py-0.5 font-extrabold text-white";
-      }
-      decisionVerdict.textContent = gate.verdict;
-      decisionConfidence.textContent = `${(gate.confidence * 100).toFixed(1)}% confidence · Trap risk ${(gate.blocking_trap_probability * 100).toFixed(0)}%`;
-      decisionMeta.textContent = `${gate.model} · ${gate.latency_ms} ms · 0 output tokens`;
+      const info = friendlyDecision(report.decision_gate.verdict);
+      decisionGateBar.className = info.barClass;
+      decisionVerdict.className = info.pillClass;
+      decisionVerdict.textContent = info.label;
+      decisionNote.textContent = info.note;
     } else {
       decisionGateBar.classList.add("hidden");
     }
@@ -399,17 +460,21 @@
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-bold text-slate-900"></h4>
-          <span class="rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusPillClass(doc.status)}"></span>
+          <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusPillClass(doc.status)}"></span>
         </div>
-        <p class="text-xs text-slate-700"><span class="font-semibold">Name:</span> <span class="doc-name"></span></p>
-        <p class="text-xs text-slate-600"><span class="font-semibold">Issue:</span> <span class="doc-issue"></span> • <span class="font-semibold">Expiry:</span> <span class="doc-expiry"></span></p>
-        <p class="text-xs text-slate-800 doc-note"></p>
+        <p class="text-xs text-slate-600 doc-meta hidden"></p>
+        <p class="text-xs leading-relaxed text-slate-800 doc-note"></p>
       `;
       card.querySelector("h4").textContent = doc.doc_type;
-      card.querySelector("span.rounded-full").textContent = doc.status;
-      card.querySelector(".doc-name").textContent = doc.extracted_name || "Not legible";
-      card.querySelector(".doc-issue").textContent = doc.issue_date || "N/A";
-      card.querySelector(".doc-expiry").textContent = doc.expiry_date || "N/A";
+      card.querySelector("span.rounded-full").textContent = friendlyDocStatus(doc.status);
+      const metaParts = [];
+      if (doc.extracted_name) metaParts.push(`Name: ${doc.extracted_name}`);
+      if (doc.expiry_date) metaParts.push(`Valid till: ${doc.expiry_date}`);
+      const metaEl = card.querySelector(".doc-meta");
+      if (metaParts.length > 0) {
+        metaEl.textContent = metaParts.join(" • ");
+        metaEl.classList.remove("hidden");
+      }
       card.querySelector(".doc-note").textContent = doc.discrepancy_note;
       documentsGrid.appendChild(card);
     }
@@ -419,54 +484,37 @@
       const card = document.createElement("article");
       card.className = "print-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3";
 
+      const portal = cleanPortalDisplay(scheme.portal_source);
       const header = document.createElement("div");
       header.className = "flex flex-wrap items-start justify-between gap-2";
       header.innerHTML = `
         <div>
           <h4 class="text-base font-bold text-slate-900"></h4>
-          <a target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-indigo-700 underline break-all"></a>
+          <a target="_blank" rel="noopener noreferrer" class="hidden text-xs font-medium text-indigo-700 underline"></a>
         </div>
         <div class="flex items-center gap-2">
           <span class="rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusPillClass(scheme.readiness)}"></span>
-          <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-900"></span>
+          <span class="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800"></span>
         </div>
       `;
-      header.querySelector("h4").textContent = scheme.scheme_name;
+      header.querySelector("h4").textContent = cleanSchemeName(scheme.scheme_name);
       const portalLink = header.querySelector("a");
-      portalLink.textContent = scheme.portal_source || "";
-      const urlMatch = (scheme.portal_source || "").match(/https?:\/\/[^\s,;)]+/i);
-      if (urlMatch) {
-        portalLink.href = urlMatch[0];
+      if (portal.href) {
+        portalLink.href = portal.href;
+        portalLink.textContent = `Official Website: ${portal.label} ↗`;
+        portalLink.classList.remove("hidden");
       }
       const spans = header.querySelectorAll("span");
-      spans[0].textContent = scheme.readiness;
+      spans[0].textContent = friendlyReadiness(scheme.readiness);
       spans[1].textContent = `₹${Number(scheme.annual_benefit_inr || 0).toLocaleString("en-IN")}/yr`;
       card.appendChild(header);
 
-      const mathBox = document.createElement("div");
-      mathBox.className = "rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs text-emerald-300 font-mono";
-      mathBox.textContent = `Python Math Proof: ${scheme.python_math_proof}`;
-      card.appendChild(mathBox);
-
-      if (scheme.blockers?.length) {
-        const blockerDiv = document.createElement("div");
-        blockerDiv.innerHTML = `<p class="text-xs font-bold text-rose-800">Blockers:</p>`;
-        const ul = document.createElement("ul");
-        ul.className = "mt-1 list-disc pl-5 text-xs text-rose-800 space-y-1";
-        for (const b of scheme.blockers) {
-          const li = document.createElement("li");
-          li.textContent = b;
-          ul.appendChild(li);
-        }
-        blockerDiv.appendChild(ul);
-        card.appendChild(blockerDiv);
-      }
-
       if (scheme.cure_steps?.length) {
         const cureDiv = document.createElement("div");
-        cureDiv.innerHTML = `<p class="text-xs font-bold text-indigo-900">Actionable Cure Checklist:</p>`;
+        cureDiv.className = "rounded-xl bg-indigo-50/50 border border-indigo-100 p-3.5";
+        cureDiv.innerHTML = `<p class="text-xs font-bold uppercase tracking-wide text-indigo-900">What To Do Next</p>`;
         const ol = document.createElement("ol");
-        ol.className = "mt-1 list-decimal pl-5 text-xs text-slate-800 space-y-1";
+        ol.className = "mt-1.5 list-decimal pl-5 text-sm text-slate-900 space-y-1.5";
         for (const step of scheme.cure_steps) {
           const li = document.createElement("li");
           li.textContent = step;
@@ -477,31 +525,76 @@
       }
 
       const entries = Object.entries(scheme.prefilled_fields || {});
-      if (entries.length > 0) {
-        const tableWrap = document.createElement("div");
-        tableWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
-        const table = document.createElement("table");
-        table.className = "w-full text-left text-xs";
-        table.innerHTML = `
-          <thead class="bg-slate-100 text-slate-700">
-            <tr><th class="px-3 py-2 font-semibold">CSC Operator Field</th><th class="px-3 py-2 font-semibold">Verified Value</th></tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100"></tbody>
-        `;
-        const tbody = table.querySelector("tbody");
-        for (const [k, v] of entries) {
-          const tr = document.createElement("tr");
-          const tdK = document.createElement("td");
-          tdK.className = "px-3 py-1.5 font-medium text-slate-700";
-          tdK.textContent = k;
-          const tdV = document.createElement("td");
-          tdV.className = "px-3 py-1.5 font-mono text-slate-900";
-          tdV.textContent = v;
-          tr.append(tdK, tdV);
-          tbody.appendChild(tr);
+      const hasOperatorDetails =
+        entries.length > 0 ||
+        Boolean(scheme.blockers?.length) ||
+        Boolean(scheme.python_math_proof?.trim());
+
+      if (hasOperatorDetails) {
+        const details = document.createElement("details");
+        details.className = "rounded-xl border border-slate-200 bg-slate-50/80";
+
+        const summary = document.createElement("summary");
+        summary.className = "cursor-pointer select-none px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:text-indigo-800";
+        summary.textContent = "Show CSC / Maha e-Seva Operator Details";
+        details.appendChild(summary);
+
+        const body = document.createElement("div");
+        body.className = "border-t border-slate-200 p-3.5 space-y-3";
+
+        if (scheme.blockers?.length) {
+          const blockerDiv = document.createElement("div");
+          blockerDiv.innerHTML = `<p class="text-xs font-bold text-rose-800">Why It Could Be Rejected:</p>`;
+          const ul = document.createElement("ul");
+          ul.className = "mt-1 list-disc pl-5 text-xs text-rose-900 space-y-1";
+          for (const b of scheme.blockers) {
+            const li = document.createElement("li");
+            li.textContent = b;
+            ul.appendChild(li);
+          }
+          blockerDiv.appendChild(ul);
+          body.appendChild(blockerDiv);
         }
-        tableWrap.appendChild(table);
-        card.appendChild(tableWrap);
+
+        if (scheme.python_math_proof?.trim()) {
+          const checkNote = document.createElement("p");
+          checkNote.className = "rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs text-slate-700";
+          checkNote.innerHTML = `<span class="font-semibold text-slate-900">Verified Details:</span> `;
+          const span = document.createElement("span");
+          span.textContent = scheme.python_math_proof;
+          checkNote.appendChild(span);
+          body.appendChild(checkNote);
+        }
+
+        if (entries.length > 0) {
+          const tableWrap = document.createElement("div");
+          tableWrap.className = "overflow-x-auto rounded-lg border border-slate-200 bg-white";
+          const table = document.createElement("table");
+          table.className = "w-full text-left text-xs";
+          table.innerHTML = `
+            <thead class="bg-slate-100 text-slate-700">
+              <tr><th class="px-3 py-2 font-semibold">Form Field</th><th class="px-3 py-2 font-semibold">Value</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100"></tbody>
+          `;
+          const tbody = table.querySelector("tbody");
+          for (const [k, v] of entries) {
+            const tr = document.createElement("tr");
+            const tdK = document.createElement("td");
+            tdK.className = "px-3 py-1.5 font-medium text-slate-700";
+            tdK.textContent = k;
+            const tdV = document.createElement("td");
+            tdV.className = "px-3 py-1.5 text-slate-900";
+            tdV.textContent = v;
+            tr.append(tdK, tdV);
+            tbody.appendChild(tr);
+          }
+          tableWrap.appendChild(table);
+          body.appendChild(tableWrap);
+        }
+
+        details.appendChild(body);
+        card.appendChild(details);
       }
 
       schemesContainer.appendChild(card);
@@ -671,9 +764,9 @@
     const level = getSelectedThinkingLevel();
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
-    submitBtn.textContent = "Auditing…";
-    startProgress(`Preparing masked documents (${level === "medium" ? "Fast Demo" : "Deep Forensic"})…`);
-    setStatus("Running live Gemini 4 forensic pipeline…");
+    submitBtn.textContent = "Checking…";
+    startProgress("Preparing your documents…");
+    setStatus("Checking your documents…");
 
     try {
       const formData = new FormData();
@@ -693,13 +786,13 @@
       const report = await consumeAuditStream("/api/v1/audit/stream", formData);
       stopProgress(true);
       renderReport(report);
-      setStatus(`Forensic audit complete in ${formatElapsed(Date.now() - timerStartMs)}. CSC Fast-Track Packet ready.`);
+      setStatus("Your document report is ready.");
     } catch (err) {
       stopProgress(true);
-      setStatus(err.message || "Audit failed.", true);
+      setStatus(err.message || "Could not check documents. Please try again.", true);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = "Run Forensic Audit";
+      submitBtn.textContent = "Check My Documents";
       refreshDemoStatus();
     }
   });
@@ -708,9 +801,9 @@
     const level = getSelectedThinkingLevel();
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
-    demoPresetBtn.textContent = "Running Demo…";
-    startProgress(`Loading demo packet & starting Gemini 4 (${level === "medium" ? "Fast Demo" : "Deep Forensic"})…`);
-    setStatus("Running live Gemini 4 audit on demo_assets/ fixtures…");
+    demoPresetBtn.textContent = "Checking…";
+    startProgress("Loading sample documents…");
+    setStatus("Checking sample documents…");
 
     try {
       const formData = new FormData();
@@ -722,13 +815,13 @@
       const report = await consumeAuditStream("/api/v1/demo-preset/stream", formData);
       stopProgress(true);
       renderReport(report);
-      setStatus(`Demo forensic audit complete in ${formatElapsed(Date.now() - timerStartMs)}.`);
+      setStatus("Sample report is ready.");
     } catch (err) {
       stopProgress(true);
-      setStatus(err.message || "Demo preset failed.", true);
+      setStatus(err.message || "Could not run sample check. Please try again.", true);
     } finally {
       submitBtn.disabled = false;
-      demoPresetBtn.textContent = "Load Sample Packet";
+      demoPresetBtn.textContent = "Try Sample Documents";
       refreshDemoStatus();
     }
   });
@@ -774,17 +867,19 @@
   whatsappBtn.addEventListener("click", () => {
     if (!lastAuditReport) return;
     const benefit = Number(lastAuditReport.total_potential_benefit_inr || 0).toLocaleString("en-IN");
-    const verdict = lastAuditReport.decision_gate ? ` [${lastAuditReport.decision_gate.verdict}]` : "";
+    const verdict = lastAuditReport.decision_gate
+      ? ` — ${friendlyDecision(lastAuditReport.decision_gate.verdict).label}`
+      : "";
     const lines = [
-      `*PramanAI — CSC Fast-Track Packet*${verdict}`,
-      `Total Potential Benefit: ₹${benefit}/yr`,
+      `*PramanAI Report*${verdict}`,
+      `Possible Yearly Benefit: ₹${benefit}/yr`,
       "",
       lastAuditReport.citizen_summary_vernacular || "",
       "",
-      "*Action Steps:*",
+      "*What To Do Next:*",
     ];
     for (const scheme of lastAuditReport.schemes || []) {
-      lines.push(`\n• *${scheme.scheme_name}* (${scheme.readiness})`);
+      lines.push(`\n• *${cleanSchemeName(scheme.scheme_name)}* (${friendlyReadiness(scheme.readiness)})`);
       for (const step of (scheme.cure_steps || []).slice(0, 3)) {
         lines.push(`  - ${step}`);
       }
@@ -796,7 +891,7 @@
   copyJsonBtn.addEventListener("click", async () => {
     if (!lastAuditReport) return;
     await navigator.clipboard.writeText(JSON.stringify(lastAuditReport, null, 2));
-    setStatus("Copied CSC Operator Fast-Track JSON to clipboard.");
+    setStatus("Copied CSC operator data to clipboard.");
   });
 
   printPacketBtn.addEventListener("click", () => {

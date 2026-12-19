@@ -26,11 +26,11 @@
           <h1 class="text-lg font-bold tracking-tight sm:text-xl">PramanAI</h1>
         </div>
         <p class="mt-0.5 text-xs text-indigo-200">
-          Stateless Welfare Document Audit &amp; CSC Fast-Track Packet (Marathi / Hindi / Gujarati)
+          Check your government documents before applying (Marathi / Hindi / Gujarati)
         </p>
       </div>
       <span class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
-        Zero Data Retention
+        Private · Nothing Saved
       </span>
     </div>
   </header>
@@ -40,9 +40,9 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 no-print">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <h2 class="text-base font-semibold text-slate-900">1. Citizen Packet Intake</h2>
+          <h2 class="text-base font-semibold text-slate-900">1. Upload Your Documents</h2>
           <p class="text-xs text-slate-600">
-            Upload 1–5 documents (7/12 Utara, Income, Caste, Aadhaar, CAP). Mask Aadhaar/photos locally before upload.
+            Add 1–5 document photos (7/12, Income, Caste, Aadhaar). You can blur Aadhaar numbers before uploading.
           </p>
         </div>
         <button
@@ -50,7 +50,7 @@
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Load Sample Packet
+          Try Sample Documents
         </button>
       </div>
       <p id="demoStatusText" class="mt-2 text-xs text-slate-500"></p>
@@ -163,20 +163,20 @@
         </fieldset>
 
         <fieldset class="space-y-2">
-          <legend class="text-sm font-semibold text-slate-800">Audit Depth</legend>
+          <legend class="text-sm font-semibold text-slate-800">Check Speed</legend>
           <div class="grid gap-2 sm:grid-cols-2">
             <label for="depthFast" class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5 text-xs has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
               <input id="depthFast" type="radio" name="thinking_level" value="medium" checked class="h-4 w-4 text-indigo-700 focus:ring-indigo-500">
               <span>
-                <span class="block font-semibold text-slate-900">Fast Demo (~40s)</span>
-                <span class="text-[11px] text-slate-600">Gemini 4 Carbon (medium) + Search + Python</span>
+                <span class="block font-semibold text-slate-900">Quick Check (~1 min)</span>
+                <span class="text-[11px] text-slate-600">Fast check for everyday use</span>
               </span>
             </label>
             <label for="depthDeep" class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
               <input id="depthDeep" type="radio" name="thinking_level" value="high" class="h-4 w-4 text-indigo-700 focus:ring-indigo-500">
               <span>
-                <span class="block font-semibold text-slate-900">Deep Forensic (~2m)</span>
-                <span class="text-[11px] text-slate-600">Gemini 4 Carbon (high) multi-pass verification</span>
+                <span class="block font-semibold text-slate-900">Detailed Check (~2 min)</span>
+                <span class="text-[11px] text-slate-600">Extra thorough check for complex papers</span>
               </span>
             </label>
           </div>
@@ -189,13 +189,13 @@
             type="submit"
             class="w-full rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-indigo-400 sm:w-auto"
           >
-            Run Forensic Audit
+            Check My Documents
           </button>
         </div>
       </form>
     </section>
 
-    <!-- Live Audit Progress Card -->
+    <!-- Live Progress Card -->
     <section
       id="progressCard"
       aria-live="polite"
@@ -204,7 +204,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" aria-hidden="true"></span>
-          <h2 class="text-sm font-bold text-slate-900">Live Gemini 4 Forensic Pipeline</h2>
+          <h2 class="text-sm font-bold text-slate-900">Checking Your Documents</h2>
         </div>
         <span id="progressTimer" class="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-semibold text-slate-700">00:00</span>
       </div>
@@ -214,7 +214,7 @@
           <div id="progressBar" class="h-full rounded-full bg-indigo-600 transition-all duration-500 ease-out" style="width: 6%;"></div>
         </div>
         <div class="flex items-center justify-between gap-2 text-xs">
-          <p id="progressLabel" class="font-medium text-indigo-800">Initializing stateless Gemini 4 session (store=False)...</p>
+          <p id="progressLabel" class="font-medium text-indigo-800">Starting private document check...</p>
           <span id="progressPercent" class="font-mono font-semibold text-slate-600">6%</span>
         </div>
       </div>
@@ -222,107 +222,103 @@
       <ol id="stageList" class="grid gap-2 sm:grid-cols-2">
         <li data-stage="audio" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
           <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">1</span>
-          <span>Voice Note Transcription (Transcribe 1)</span>
+          <span>Understanding voice note</span>
         </li>
         <li data-stage="search" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
           <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">2</span>
-          <span>.gov.in Rules Check (Google Search)</span>
+          <span>Checking government rules</span>
         </li>
         <li data-stage="code" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
           <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">3</span>
-          <span>Date &amp; Guntha Math (Python Exec)</span>
+          <span>Checking dates &amp; income limits</span>
         </li>
         <li data-stage="packet" class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
           <span class="stage-icon inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold">4</span>
-          <span>Vernacular CSC Packet (Hydrogen)</span>
+          <span>Preparing simple next steps</span>
         </li>
       </ol>
     </section>
 
-    <!-- Results / CSC Fast-Track Packet Section -->
+    <!-- Results Section -->
     <section id="resultsSection" class="hidden space-y-5">
       <!-- Top Summary Banner -->
       <div class="print-card rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">CSC / Maha e-Seva Fast-Track Packet</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">PramanAI Report</span>
               <span id="langBadge" class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800"></span>
             </div>
-            <h2 class="text-lg font-bold text-slate-900">Forensic Eligibility &amp; Rejection Trap Audit</h2>
+            <h2 class="text-lg font-bold text-slate-900">Your Document Check Result</h2>
           </div>
           <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
-            <div class="text-[11px] font-medium text-emerald-800">Total Potential Annual Benefit</div>
+            <div class="text-[11px] font-medium text-emerald-800">Possible Yearly Benefit</div>
             <div id="totalBenefit" class="text-xl font-extrabold text-emerald-700">₹0</div>
           </div>
         </div>
 
-        <!-- Calibrated Gemini Decisions API Gate -->
-        <div id="decisionGateBar" class="hidden mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-bold uppercase tracking-wide">Decisions API Gate:</span>
-            <span id="decisionVerdict" class="rounded-full px-2.5 py-0.5 font-extrabold"></span>
-            <span id="decisionConfidence" class="font-semibold"></span>
-          </div>
-          <span id="decisionMeta" class="font-mono text-[11px] opacity-80"></span>
+        <!-- Plain-Language Application Status Banner -->
+        <div id="decisionGateBar" class="hidden mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3 text-sm">
+          <span id="decisionVerdict" class="rounded-full px-3 py-0.5 text-xs font-extrabold"></span>
+          <span id="decisionNote" class="font-medium"></span>
         </div>
 
         <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Citizen Summary (Vernacular)</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Simple Summary</h3>
             <button
               id="listenBtn"
               type="button"
-              class="no-print inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+              class="no-print inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              🔊 Listen in Marathi / Vernacular
+              🔊 Listen
             </button>
           </div>
-          <p id="vernacularSummary" class="whitespace-pre-line text-sm leading-relaxed text-slate-900"></p>
+          <p id="vernacularSummary" class="whitespace-pre-line text-base leading-relaxed text-slate-900"></p>
           <audio id="ttsPlayer" controls class="hidden w-full h-9 no-print"></audio>
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-2 no-print">
+        <div class="mt-4 flex flex-wrap items-center gap-2 no-print">
           <button
             id="whatsappBtn"
             type="button"
-            class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
           >
-            Share Checklist on WhatsApp
-          </button>
-          <button
-            id="copyJsonBtn"
-            type="button"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            Copy Operator JSON
+            Share on WhatsApp
           </button>
           <button
             id="printPacketBtn"
             type="button"
-            class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            class="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
-            Print Fast-Track Packet
+            Print Report
+          </button>
+          <button
+            id="copyJsonBtn"
+            type="button"
+            class="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Copy CSC Data
           </button>
         </div>
       </div>
 
-      <!-- Cross-Doc Conflicts -->
+      <!-- Problems to Fix First -->
       <div id="conflictsCard" class="print-card rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm">
-        <h3 class="text-sm font-bold text-rose-900">Hidden Rejection Traps &amp; Cross-Document Conflicts</h3>
-        <ul id="conflictsList" class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-rose-900"></ul>
+        <h3 class="text-base font-bold text-rose-900">Fix These Before Applying</h3>
+        <ul id="conflictsList" class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-rose-950"></ul>
+      </div>
+
+      <!-- Schemes & Simple Next Steps -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold text-slate-900">Schemes You Can Get &amp; What To Do Next</h3>
+        <div id="schemesContainer" class="space-y-4"></div>
       </div>
 
       <!-- Document Findings -->
       <div class="print-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="text-sm font-bold text-slate-900">Document-by-Document Audit</h3>
+        <h3 class="text-base font-bold text-slate-900">Your Checked Documents</h3>
         <div id="documentsGrid" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
-      </div>
-
-      <!-- Schemes & Operator Pre-filled Fields -->
-      <div class="space-y-4">
-        <h3 class="text-sm font-bold text-slate-900">Scheme Verification, Python Math Proof &amp; Pre-Filled Operator Fields</h3>
-        <div id="schemesContainer" class="space-y-4"></div>
       </div>
     </section>
   </main>
