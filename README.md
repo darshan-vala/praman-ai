@@ -2,7 +2,7 @@
 
 Built for the **Google Gemini 4 Sprint (Pune, Dec 19–20, 2026)** — **`AI for India`** track.
 
-- **Live App (Google Cloud Run):** https://praman-ai-804171313639.asia-south1.run.app
+- **Live App (Google Cloud Run):** https://praman-ai-453379950020.asia-south1.run.app
 - **Source Repo:** https://github.com/darshan-vala/praman-ai
 - **Pitch Deck (PDF):** [docs/PramanAI_Pitch_Deck.pdf](./docs/PramanAI_Pitch_Deck.pdf)
 - **Technical Architecture & API Reference (PDF):** [docs/PramanAI_Technical_Architecture_Reference.pdf](./docs/PramanAI_Technical_Architecture_Reference.pdf)
