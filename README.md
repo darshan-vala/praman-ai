@@ -4,7 +4,8 @@ Built for the **Google Gemini 4 Sprint (Pune, Dec 19–20, 2026)** — **`AI for
 
 - **Live App (Google Cloud Run):** https://praman-ai-453379950020.asia-south1.run.app
 - **Source Repo:** https://github.com/darshan-vala/praman-ai
-- **Technical Architecture & API Reference (PDF):** [PramanAI_Technical_Architecture_Reference.pdf](./PramanAI_Technical_Architecture_Reference.pdf)
+- **Pitch Deck (PDF):** [docs/PramanAI_Pitch_Deck.pdf](./docs/PramanAI_Pitch_Deck.pdf)
+- **Technical Architecture & API Reference (PDF):** [docs/PramanAI_Technical_Architecture_Reference.pdf](./docs/PramanAI_Technical_Architecture_Reference.pdf)
 
 **PramanAI** is a mobile-first, zero-data-retention web app for everyday Indian citizens across **all states and Indian languages**. Citizens can either **just speak or type what they need (zero photos required)** to discover eligible state/central schemes and the exact documents needed for each scheme, **or upload 1–5 regional-language/English document photos** (with on-device Aadhaar/PII blur) to catch hidden rejection traps **before** visiting a CSC / Seva Kendra.
 
@@ -73,6 +74,7 @@ praman-ai/
 │   ├── index.html           # Mobile-first citizen UI + @media print layout
 │   └── app.js               # Multi-photo Canvas PII blur, mic recorder, SSE progress, TTS & WhatsApp
 ├── demo_assets/             # Sample trap packet (7/12 Utara, Income Cert, Caste/CAP, Marathi audio)
+├── docs/                    # Pitch Deck PDF & Technical Architecture / API Reference PDF
 ├── tests/
 │   └── test_api.py          # 10 unit & API contract tests (mocked SDK)
 ├── Dockerfile               # Single-container Google Cloud Run image
