@@ -401,7 +401,7 @@ def _run_forensic_stage_streaming(
                     progress_cb,
                     "code",
                     58,
-                    "Checking dates, income limits & land area...",
+                    "Verifying eligibility, dates & numbers...",
                 )
             elif step_type == "thought" and not seen_thought:
                 seen_thought = True
