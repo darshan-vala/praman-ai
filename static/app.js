@@ -161,19 +161,49 @@
     clearDocsBtn.classList.remove("hidden");
 
     docItems.forEach((doc, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className =
+        idx === activeDocIndex
+          ? "inline-flex items-center overflow-hidden rounded-lg bg-indigo-700 text-xs font-semibold text-white"
+          : "inline-flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700";
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = `${idx + 1}. ${doc.name.slice(0, 20)}`;
-      btn.className =
-        idx === activeDocIndex
-          ? "rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white"
-          : "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50";
+      btn.className = idx === activeDocIndex
+        ? "px-3 py-1.5"
+        : "px-3 py-1.5 hover:bg-slate-50";
       btn.addEventListener("click", () => {
         activeDocIndex = idx;
         renderTabs();
         renderDocToCanvas(docItems[activeDocIndex]);
       });
-      docTabs.appendChild(btn);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.setAttribute("aria-label", `Remove ${doc.name}`);
+      removeBtn.textContent = "×";
+      removeBtn.className = idx === activeDocIndex
+        ? "px-2 py-1.5 text-indigo-100 hover:bg-indigo-800 hover:text-white"
+        : "px-2 py-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600";
+      removeBtn.addEventListener("click", () => {
+        docItems.splice(idx, 1);
+        if (activeDocIndex >= docItems.length) {
+          activeDocIndex = Math.max(0, docItems.length - 1);
+        }
+        renderTabs();
+        if (docItems[activeDocIndex]) {
+          renderDocToCanvas(docItems[activeDocIndex]);
+        }
+        setStatus(
+          docItems.length > 0
+            ? `${docItems.length}/${MAX_DOCS} photo(s) ready.`
+            : "All photos removed."
+        );
+      });
+
+      wrap.append(btn, removeBtn);
+      docTabs.appendChild(wrap);
     });
   }
 
@@ -186,10 +216,18 @@
   });
 
   docFilesInput.addEventListener("change", async (event) => {
-    const files = Array.from(event.target.files || []).slice(0, MAX_DOCS);
-    if (files.length === 0) return;
+    const incoming = Array.from(event.target.files || []);
+    docFilesInput.value = "";
+    if (incoming.length === 0) return;
 
-    setStatus("Loading images into browser privacy canvas…");
+    const remainingSlots = MAX_DOCS - docItems.length;
+    if (remainingSlots <= 0) {
+      setStatus(`Maximum ${MAX_DOCS} photos allowed. Remove a photo (×) before adding another.`, true);
+      return;
+    }
+
+    const files = incoming.slice(0, remainingSlots);
+    setStatus("Loading photo(s) into privacy canvas…");
     try {
       const loaded = [];
       for (const file of files) {
@@ -203,11 +241,15 @@
           masks: [],
         });
       }
-      docItems = loaded;
-      activeDocIndex = 0;
+      const firstNewIndex = docItems.length;
+      docItems = [...docItems, ...loaded];
+      activeDocIndex = firstNewIndex;
       renderTabs();
-      renderDocToCanvas(docItems[0]);
-      setStatus(`${docItems.length} document(s) ready. Paint over sensitive Aadhaar numbers if needed.`);
+      renderDocToCanvas(docItems[activeDocIndex]);
+      const extraNote = incoming.length > remainingSlots
+        ? ` (only first ${remainingSlots} added — max ${MAX_DOCS} photos)`
+        : "";
+      setStatus(`${docItems.length}/${MAX_DOCS} photo(s) ready${extraNote}. Click above to add more or paint over Aadhaar numbers.`);
     } catch {
       setStatus("Could not read one of the selected image files.", true);
     }
