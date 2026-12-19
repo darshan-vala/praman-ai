@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from typing import Any
 
 from google import genai
@@ -20,6 +21,7 @@ from app.prompts import (
 )
 from app.schemas import (
     AuditReport,
+    DecisionGate,
     ForensicAuditDraft,
     VernacularDeltaLLM,
     merge_forensic_and_vernacular,
@@ -28,6 +30,9 @@ from app.schemas import (
 
 FORENSIC_MODEL = "gemini-4-carbon"
 PACKET_MODEL = "gemini-4-hydrogen"
+TRANSCRIBE_MODEL = "gemini-3.5-transcribe"
+DECISION_MODEL = "gemini-decision-1"
+TTS_MODEL = "gemini-3.8-flash-tts"
 VALID_THINKING_LEVELS = ("medium", "high")
 MAX_INLINE_PAYLOAD_BYTES = 18 * 1024 * 1024  # Safe margin under Gemini's 20 MB inline limit.
 
@@ -170,14 +175,14 @@ def _load_dotenv_if_present() -> None:
 
 
 def _build_client() -> genai.Client:
-    """Create a Gemini SDK client using GEMINI_API_KEY from environment."""
+    """Create a Gemini SDK client using GEMINI_API_KEY from environment (v1beta for Interactions, Decisions, Transcribe & TTS)."""
     _load_dotenv_if_present()
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise AuditServiceError(
             "GEMINI_API_KEY is not configured in the environment."
         )
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
 
 def _transcribe_audio_stateless(
@@ -185,29 +190,120 @@ def _transcribe_audio_stateless(
     audio_bytes: bytes,
     audio_mime: str,
 ) -> str:
-    """Transcribe vernacular citizen audio statelessly before Stage 1 (code_execution does not accept audio parts)."""
+    """Transcribe vernacular citizen audio statelessly via Gemini Transcribe (smart mode, 88 languages)."""
     interaction = sdk_client.interactions.create(
-        model=PACKET_MODEL,
+        model=TRANSCRIBE_MODEL,
         input=[
-            {
-                "type": "text",
-                "text": (
-                    "Transcribe this citizen voice note verbatim in its original language "
-                    "(Marathi, Hindi, Gujarati, or English), followed by a 1-line English summary "
-                    "and the detected language name."
-                ),
-            },
             {
                 "type": "audio",
                 "data": base64.b64encode(audio_bytes).decode("utf-8"),
                 "mime_type": audio_mime,
             },
         ],
-        generation_config={"thinking_level": "low"},
+        generation_config={"transcription_config": {"mode": "smart"}},
         store=False,
         timeout=60.0,
     )
     return (getattr(interaction, "output_text", None) or "").strip()
+
+
+def _evaluate_submission_gate(
+    sdk_client: genai.Client,
+    draft: ForensicAuditDraft,
+) -> DecisionGate | None:
+    """Run calibrated zero-output-token policy gating via Gemini Decisions API (`gemini-decision-1`)."""
+    decisions_api = getattr(sdk_client, "decisions", None)
+    if decisions_api is None:
+        return None
+
+    summary_lines = [
+        f"Cross-document conflicts ({len(draft.cross_doc_conflicts)}): "
+        + "; ".join(draft.cross_doc_conflicts[:5]),
+        "Documents: "
+        + ", ".join(f"{d.doc_type}={d.status}" for d in draft.document_findings),
+        "Schemes: "
+        + ", ".join(f"{s.scheme_name} ({s.readiness}, Rs.{s.annual_benefit_inr})" for s in draft.schemes),
+    ]
+    decision_input = "\n".join(summary_lines)
+
+    t0 = time.perf_counter()
+    try:
+        result = decisions_api.create(
+            model=DECISION_MODEL,
+            input=decision_input,
+            questions={
+                "submission_gate": {
+                    "type": "choice",
+                    "instructions": "Select the calibrated CSC / Maha e-Seva portal submission gate decision for this citizen welfare packet.",
+                    "criteria": {
+                        "SUBMIT_NOW": "All required documents are valid, consistent, and ready for immediate portal submission with no blocking traps.",
+                        "HOLD_FOR_CURE": "Citizen appears eligible for schemes, but has fixable document traps (expired cert, pending Ferfar mutation, missing Caste Validity, name mismatch) that would cause rejection if submitted today.",
+                        "INELIGIBLE": "Citizen clearly fails core scheme eligibility criteria even after fixing paperwork.",
+                    },
+                },
+                "has_blocking_trap": {
+                    "type": "noul",
+                    "instructions": "Is there at least one critical document trap that would cause automatic rejection at the government portal?",
+                },
+            },
+        )
+        elapsed_ms = max(1, int((time.perf_counter() - t0) * 1000))
+        answers = getattr(result, "answers", None) or {}
+        gate_ans = answers.get("submission_gate")
+        trap_ans = answers.get("has_blocking_trap")
+        verdict = getattr(gate_ans, "choice", None)
+        confidence = getattr(gate_ans, "confidence", None)
+        trap_prob = getattr(trap_ans, "noul", None)
+        if verdict in ("SUBMIT_NOW", "HOLD_FOR_CURE", "INELIGIBLE") and isinstance(confidence, (int, float)):
+            return DecisionGate(
+                verdict=verdict,
+                confidence=float(confidence),
+                blocking_trap_probability=float(trap_prob) if isinstance(trap_prob, (int, float)) else float(confidence),
+                latency_ms=elapsed_ms,
+                model=DECISION_MODEL,
+            )
+    except Exception:
+        return None
+    return None
+
+
+def synthesize_vernacular_speech(
+    text: str,
+    language: str = "Marathi",
+    client: genai.Client | None = None,
+) -> tuple[bytes, str]:
+    """Generate natural vernacular WAV speech for citizen summary playback (`store=False`)."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        raise ValueError("Text is required for speech synthesis.")
+    sdk_client = client or _build_client()
+    try:
+        interaction = sdk_client.interactions.create(
+            model=TTS_MODEL,
+            input=[{
+                "type": "user_input",
+                "content": [{
+                    "type": "text",
+                    "text": cleaned[:1500],
+                    "annotations": [{
+                        "type": "speech_metadata",
+                        "style": f"warm, clear, helpful {language} community advisor speaking slowly and clearly",
+                    }],
+                }],
+            }],
+            response_format={"type": "audio"},
+            generation_config={"speech_config": [{"voice": "Schedar"}]},
+            store=False,
+            timeout=60.0,
+        )
+        audio_obj = getattr(interaction, "output_audio", None)
+        if not audio_obj or not getattr(audio_obj, "data", None):
+            raise AuditServiceError("TTS returned no audio data.")
+        return base64.b64decode(audio_obj.data), "audio/wav"
+    except AuditServiceError:
+        raise
+    except Exception as exc:
+        raise AuditServiceError(f"Speech synthesis ({TTS_MODEL}) failed: {exc}") from exc
 
 
 def _emit_progress(
@@ -371,7 +467,7 @@ def run_stateless_audit(
             progress_cb,
             "audio",
             10,
-            "Transcribing vernacular voice note (Gemini 4 Hydrogen)...",
+            "Transcribing vernacular voice note (Gemini Transcribe · 88 langs)...",
         )
         try:
             audio_transcript = _transcribe_audio_stateless(sdk_client, audio[0], audio[1])
@@ -382,7 +478,7 @@ def run_stateless_audit(
                 "Voice note transcribed.",
             )
         except Exception as exc:
-            raise AuditServiceError(f"Audio understanding stage ({PACKET_MODEL}) failed: {exc}") from exc
+            raise AuditServiceError(f"Audio transcription stage ({TRANSCRIBE_MODEL}) failed: {exc}") from exc
 
     audit_prompt_lines = [
         f"Audit Date (Today): {today_iso}",
@@ -451,7 +547,15 @@ def run_stateless_audit(
     _emit_progress(
         progress_cb,
         "packet",
-        88,
+        85,
+        "Running calibrated Decisions API policy gate (gemini-decision-1)...",
+    )
+    decision_gate = _evaluate_submission_gate(sdk_client, draft)
+
+    _emit_progress(
+        progress_cb,
+        "packet",
+        90,
         "Generating vernacular checklist & CSC Fast-Track Packet (Gemini 4 Hydrogen)...",
     )
 
@@ -484,5 +588,6 @@ def run_stateless_audit(
         raise AuditServiceError(f"Vernacular packet stage ({PACKET_MODEL}) failed: {exc}") from exc
 
     report = merge_forensic_and_vernacular(draft, delta)
+    report.decision_gate = decision_gate
     _emit_progress(progress_cb, "done", 100, "Forensic audit complete.")
     return report

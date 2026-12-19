@@ -8,14 +8,16 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from app.gemini_service import (
     AuditServiceError,
     PayloadTooLargeError,
     VALID_THINKING_LEVELS,
     run_stateless_audit,
+    synthesize_vernacular_speech,
 )
 from app.schemas import AuditReport
 
@@ -313,6 +315,28 @@ async def run_demo_preset(
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except AuditServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1500)
+    language: str = Field(default="Marathi", max_length=40)
+
+
+@app.post("/api/v1/tts")
+async def generate_vernacular_audio(payload: TTSRequest) -> Response:
+    """Synthesize natural vernacular speech (WAV) for citizen summary playback."""
+    try:
+        audio_bytes, mime_type = await asyncio.to_thread(
+            synthesize_vernacular_speech,
+            payload.text,
+            payload.language,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except AuditServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return Response(content=audio_bytes, media_type=mime_type)
 
 
 @app.post("/api/v1/demo-preset/stream")

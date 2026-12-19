@@ -56,6 +56,16 @@ class SchemeAssessment(BaseModel):
     prefilled_fields: dict[str, str]
 
 
+class DecisionGate(BaseModel):
+    """Calibrated zero-output-token submission gate from Gemini Decisions API (gemini-decision-1)."""
+
+    verdict: Literal["SUBMIT_NOW", "HOLD_FOR_CURE", "INELIGIBLE"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    blocking_trap_probability: float = Field(ge=0.0, le=1.0)
+    latency_ms: int = Field(ge=0)
+    model: str = "gemini-decision-1"
+
+
 class AuditReport(BaseModel):
     """Public API response contract for POST /api/v1/audit and POST /api/v1/demo-preset."""
 
@@ -65,6 +75,7 @@ class AuditReport(BaseModel):
     document_findings: list[DocumentFinding]
     schemes: list[SchemeAssessment]
     total_potential_benefit_inr: int = Field(ge=0)
+    decision_gate: DecisionGate | None = None
 
 
 class SchemeDraftLLM(BaseModel):

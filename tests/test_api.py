@@ -142,10 +142,16 @@ class PramanAITestCase(unittest.TestCase):
 
         fake_client = MagicMock()
         fake_client.interactions.create.side_effect = [
-            SimpleNamespace(output_text="नमस्कार, मला नमो शेतकरी योजना तपासायची आहे. (Language: Marathi)", steps=[]),
+            SimpleNamespace(output_text="नमस्कार, मला नमो शेतकरी योजना तपासायची आहे.", steps=[]),
             SimpleNamespace(output_text=stage1_json, steps=[fake_step_search, fake_step_code]),
             SimpleNamespace(output_text=stage2_delta_json, steps=[]),
         ]
+        fake_client.decisions.create.return_value = SimpleNamespace(
+            answers={
+                "submission_gate": SimpleNamespace(choice="HOLD_FOR_CURE", confidence=0.99),
+                "has_blocking_trap": SimpleNamespace(noul=0.96),
+            }
+        )
 
         report = run_stateless_audit(
             images=[(b"fake-jpg-bytes", "image/jpeg")],
@@ -157,6 +163,9 @@ class PramanAITestCase(unittest.TestCase):
         self.assertIsInstance(report, AuditReport)
         self.assertEqual(report.detected_language, "Marathi")
         self.assertEqual(report.total_potential_benefit_inr, 6000)
+        self.assertIsNotNone(report.decision_gate)
+        self.assertEqual(report.decision_gate.verdict, "HOLD_FOR_CURE")
+        self.assertAlmostEqual(report.decision_gate.confidence, 0.99)
         # Stage 1 facts preserved deterministically
         self.assertEqual(report.schemes[0].portal_source, "https://mahadbt.maharashtra.gov.in/")
         self.assertIn("0.40468 Hectare", report.schemes[0].python_math_proof)
@@ -172,12 +181,22 @@ class PramanAITestCase(unittest.TestCase):
         first_call_kwargs = fake_client.interactions.create.call_args_list[1].kwargs
         second_call_kwargs = fake_client.interactions.create.call_args_list[2].kwargs
         self.assertIs(audio_call_kwargs["store"], False)
-        self.assertEqual(audio_call_kwargs["model"], "gemini-4-hydrogen")
+        self.assertEqual(audio_call_kwargs["model"], "gemini-3.5-transcribe")
         self.assertIs(first_call_kwargs["store"], False)
         self.assertIs(second_call_kwargs["store"], False)
         self.assertEqual(first_call_kwargs["model"], "gemini-4-carbon")
         self.assertEqual(first_call_kwargs["generation_config"], {"thinking_level": "high"})
         self.assertEqual(second_call_kwargs["model"], "gemini-4-hydrogen")
+
+    def test_tts_endpoint_returns_wav(self) -> None:
+        with patch("app.main.synthesize_vernacular_speech", return_value=(b"RIFF....WAVE", "audio/wav")):
+            resp = self.client.post(
+                "/api/v1/tts",
+                json={"text": "नमस्कार रमेश पाटील", "language": "Marathi"},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers["content-type"], "audio/wav")
+        self.assertTrue(resp.content.startswith(b"RIFF"))
 
     def test_audit_endpoint_integration_with_mocked_service(self) -> None:
         mock_report = AuditReport(

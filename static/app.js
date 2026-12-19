@@ -48,7 +48,14 @@
 
   const langBadge = document.getElementById("langBadge");
   const totalBenefit = document.getElementById("totalBenefit");
+  const decisionGateBar = document.getElementById("decisionGateBar");
+  const decisionVerdict = document.getElementById("decisionVerdict");
+  const decisionConfidence = document.getElementById("decisionConfidence");
+  const decisionMeta = document.getElementById("decisionMeta");
   const vernacularSummary = document.getElementById("vernacularSummary");
+  const listenBtn = document.getElementById("listenBtn");
+  const ttsPlayer = document.getElementById("ttsPlayer");
+  const whatsappBtn = document.getElementById("whatsappBtn");
   const conflictsCard = document.getElementById("conflictsCard");
   const conflictsList = document.getElementById("conflictsList");
   const documentsGrid = document.getElementById("documentsGrid");
@@ -66,6 +73,7 @@
   let mediaRecorder = null;
   let recordedChunks = [];
   let lastAuditReport = null;
+  let cachedTtsUrl = null;
 
   function setStatus(msg, isError = false) {
     statusMessage.textContent = msg;
@@ -338,11 +346,39 @@
 
   function renderReport(report) {
     lastAuditReport = report;
+    if (cachedTtsUrl) {
+      URL.revokeObjectURL(cachedTtsUrl);
+      cachedTtsUrl = null;
+    }
+    ttsPlayer.classList.add("hidden");
+    ttsPlayer.removeAttribute("src");
     resultsSection.classList.remove("hidden");
 
-    langBadge.textContent = report.detected_language || "Detected";
+    const lang = report.detected_language || "Marathi";
+    langBadge.textContent = lang;
+    listenBtn.textContent = `🔊 Listen in ${lang}`;
     totalBenefit.textContent = `₹${Number(report.total_potential_benefit_inr || 0).toLocaleString("en-IN")}/yr`;
     vernacularSummary.textContent = report.citizen_summary_vernacular || "";
+
+    if (report.decision_gate) {
+      const gate = report.decision_gate;
+      decisionGateBar.classList.remove("hidden");
+      if (gate.verdict === "SUBMIT_NOW") {
+        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-950";
+        decisionVerdict.className = "rounded-full bg-emerald-600 px-2.5 py-0.5 font-extrabold text-white";
+      } else if (gate.verdict === "HOLD_FOR_CURE") {
+        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950";
+        decisionVerdict.className = "rounded-full bg-amber-600 px-2.5 py-0.5 font-extrabold text-white";
+      } else {
+        decisionGateBar.className = "mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950";
+        decisionVerdict.className = "rounded-full bg-rose-600 px-2.5 py-0.5 font-extrabold text-white";
+      }
+      decisionVerdict.textContent = gate.verdict;
+      decisionConfidence.textContent = `${(gate.confidence * 100).toFixed(1)}% confidence · Trap risk ${(gate.blocking_trap_probability * 100).toFixed(0)}%`;
+      decisionMeta.textContent = `${gate.model} · ${gate.latency_ms} ms · 0 output tokens`;
+    } else {
+      decisionGateBar.classList.add("hidden");
+    }
 
     conflictsList.innerHTML = "";
     if (report.cross_doc_conflicts && report.cross_doc_conflicts.length > 0) {
@@ -695,6 +731,66 @@
       demoPresetBtn.textContent = "Load Sample Packet";
       refreshDemoStatus();
     }
+  });
+
+  listenBtn.addEventListener("click", async () => {
+    if (!lastAuditReport?.citizen_summary_vernacular) return;
+    if (cachedTtsUrl) {
+      ttsPlayer.classList.remove("hidden");
+      ttsPlayer.play().catch(() => {});
+      return;
+    }
+
+    const lang = lastAuditReport.detected_language || "Marathi";
+    listenBtn.disabled = true;
+    listenBtn.textContent = `Generating ${lang} voice…`;
+    try {
+      const resp = await fetch("/api/v1/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: lastAuditReport.citizen_summary_vernacular,
+          language: lang,
+        }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.detail || "Voice synthesis failed.");
+      }
+      const blob = await resp.blob();
+      cachedTtsUrl = URL.createObjectURL(blob);
+      ttsPlayer.src = cachedTtsUrl;
+      ttsPlayer.classList.remove("hidden");
+      ttsPlayer.play().catch(() => {});
+      listenBtn.textContent = `🔊 Replay in ${lang}`;
+    } catch (err) {
+      setStatus(err.message || "Could not generate voice playback.", true);
+      listenBtn.textContent = `🔊 Listen in ${lang}`;
+    } finally {
+      listenBtn.disabled = false;
+    }
+  });
+
+  whatsappBtn.addEventListener("click", () => {
+    if (!lastAuditReport) return;
+    const benefit = Number(lastAuditReport.total_potential_benefit_inr || 0).toLocaleString("en-IN");
+    const verdict = lastAuditReport.decision_gate ? ` [${lastAuditReport.decision_gate.verdict}]` : "";
+    const lines = [
+      `*PramanAI — CSC Fast-Track Packet*${verdict}`,
+      `Total Potential Benefit: ₹${benefit}/yr`,
+      "",
+      lastAuditReport.citizen_summary_vernacular || "",
+      "",
+      "*Action Steps:*",
+    ];
+    for (const scheme of lastAuditReport.schemes || []) {
+      lines.push(`\n• *${scheme.scheme_name}* (${scheme.readiness})`);
+      for (const step of (scheme.cure_steps || []).slice(0, 3)) {
+        lines.push(`  - ${step}`);
+      }
+    }
+    const url = `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   });
 
   copyJsonBtn.addEventListener("click", async () => {
