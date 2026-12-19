@@ -16,6 +16,7 @@
   const recordBtn = document.getElementById("recordBtn");
   const recordBadge = document.getElementById("recordBadge");
   const audioFileInput = document.getElementById("audioFile");
+  const clearAudioBtn = document.getElementById("clearAudioBtn");
   const audioStatus = document.getElementById("audioStatus");
   const audioPreview = document.getElementById("audioPreview");
   const citizenNote = document.getElementById("citizenNote");
@@ -72,6 +73,7 @@
 
   let attachedAudioBlob = null;
   let attachedAudioName = "";
+  let attachedAudioUrl = null;
   let mediaRecorder = null;
   let recordedChunks = [];
   let lastAuditReport = null;
@@ -329,15 +331,38 @@
     setStatus("Cleared blur masks on active page.");
   });
 
+  function clearAttachedAudio() {
+    attachedAudioBlob = null;
+    attachedAudioName = "";
+    audioFileInput.value = "";
+    if (attachedAudioUrl) {
+      URL.revokeObjectURL(attachedAudioUrl);
+      attachedAudioUrl = null;
+    }
+    audioPreview.pause();
+    audioPreview.removeAttribute("src");
+    audioPreview.classList.add("hidden");
+    clearAudioBtn.classList.add("hidden");
+    audioStatus.textContent = "No voice note attached.";
+  }
+
+  clearAudioBtn.addEventListener("click", () => {
+    clearAttachedAudio();
+    setStatus("Voice note removed.");
+  });
+
   // Audio capture / upload
   audioFileInput.addEventListener("change", () => {
     const file = audioFileInput.files?.[0];
     if (!file) return;
+    if (attachedAudioUrl) URL.revokeObjectURL(attachedAudioUrl);
     attachedAudioBlob = file;
     attachedAudioName = file.name;
+    attachedAudioUrl = URL.createObjectURL(file);
     audioStatus.textContent = `Attached audio: ${file.name}`;
-    audioPreview.src = URL.createObjectURL(file);
+    audioPreview.src = attachedAudioUrl;
     audioPreview.classList.remove("hidden");
+    clearAudioBtn.classList.remove("hidden");
   });
 
   recordBtn.addEventListener("click", async () => {
@@ -362,13 +387,16 @@
       };
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (attachedAudioUrl) URL.revokeObjectURL(attachedAudioUrl);
         const mimeType = mediaRecorder.mimeType || "audio/webm";
         const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
         attachedAudioBlob = new Blob(recordedChunks, { type: mimeType });
         attachedAudioName = `voice_note.${ext}`;
+        attachedAudioUrl = URL.createObjectURL(attachedAudioBlob);
         audioStatus.textContent = `Recorded voice note (${Math.round(attachedAudioBlob.size / 1024)} KB)`;
-        audioPreview.src = URL.createObjectURL(attachedAudioBlob);
+        audioPreview.src = attachedAudioUrl;
         audioPreview.classList.remove("hidden");
+        clearAudioBtn.classList.remove("hidden");
       };
       mediaRecorder.start();
       recordBtn.textContent = "Stop Recording";
