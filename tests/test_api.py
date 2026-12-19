@@ -249,6 +249,94 @@ class PramanAITestCase(unittest.TestCase):
         self.assertEqual(len(result_events), 1)
         self.assertEqual(result_events[0]["report"]["detected_language"], "Marathi")
 
+    def test_audit_allows_question_without_images_and_rejects_all_empty(self) -> None:
+        empty_resp = self.client.post("/api/v1/audit", data={})
+        self.assertEqual(empty_resp.status_code, 400)
+
+        mock_report = AuditReport(
+            citizen_summary_vernacular="તમારે MYSY માટે આવકનો દાખલો અને માર્કશીટ જોઈએ.",
+            detected_language="Gujarati",
+            cross_doc_conflicts=["Check bank Aadhaar linking before applying."],
+            document_findings=[],
+            schemes=[],
+            total_potential_benefit_inr=50000,
+        )
+        with patch("app.main.run_stateless_audit", return_value=mock_report) as mock_fn:
+            resp = self.client.post(
+                "/api/v1/audit",
+                data={"note": "Rajkot B.Tech scholarship mate kaya kagalo joiye?", "thinking_level": "medium"},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["detected_language"], "Gujarati")
+        self.assertEqual(mock_fn.call_args.args[0], [])
+
+    def test_run_stateless_audit_no_docs_guide_mode(self) -> None:
+        stage1_json = json.dumps(
+            {
+                "detected_language": "Gujarati",
+                "citizen_intent": "Find B.Tech scholarship schemes in Gujarat and required documents",
+                "cross_doc_conflicts": ["Make sure bank account is Aadhaar linked for DBT."],
+                "document_findings": [
+                    {
+                        "doc_type": "Mamlatdar Income Certificate",
+                        "extracted_name": None,
+                        "issue_date": None,
+                        "expiry_date": None,
+                        "status": "INCOMPLETE",
+                        "discrepancy_note": "Get from Jan Seva Kendra; must be valid after 31 March.",
+                    }
+                ],
+                "schemes": [
+                    {
+                        "scheme_name": "Mukhyamantri Yuva Swavalamban Yojana (MYSY)",
+                        "portal_source": "https://mysy.guj.nic.in",
+                        "annual_benefit_inr": 50000,
+                        "readiness": "CURABLE_WITH_ACTION",
+                        "python_math_proof": "Income cap is Rs. 6,00,000/yr and Std 12 cutoff is 80 percentile.",
+                        "blockers": ["Documents need to be collected first."],
+                        "cure_steps": ["Collect income certificate and Std 12 marksheet."],
+                        "prefilled_fields": [],
+                    }
+                ],
+                "total_potential_benefit_inr": 50000,
+            }
+        )
+        stage2_delta_json = json.dumps(
+            {
+                "citizen_summary_vernacular": "તમારી દીકરીને MYSY હેઠળ ₹50,000 સુધીની સહાય મળી શકે છે.",
+                "detected_language": "Gujarati",
+                "scheme_packets": [
+                    {
+                        "scheme_name": "Mukhyamantri Yuva Swavalamban Yojana (MYSY)",
+                        "cure_steps": ["મામલતદાર કચેરીથી આવકનો દાખલો કઢાવો."],
+                        "prefilled_fields": [{"field_name": "Portal", "field_value": "mysy.guj.nic.in"}],
+                    }
+                ],
+            }
+        )
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = [
+            SimpleNamespace(output_text=stage1_json, steps=[]),
+            SimpleNamespace(output_text=stage2_delta_json, steps=[]),
+        ]
+        fake_client.decisions.create.return_value = SimpleNamespace(
+            answers={
+                "submission_gate": SimpleNamespace(choice="COLLECT_DOCS", confidence=0.98),
+                "has_blocking_trap": SimpleNamespace(noul=0.95),
+            }
+        )
+
+        report = run_stateless_audit(
+            images=[],
+            note="મારી દીકરીને એન્જિનિયરિંગ માટે કયા કાગળો જોઈએ?",
+            thinking_level="medium",
+            client=fake_client,
+        )
+        self.assertEqual(report.detected_language, "Gujarati")
+        self.assertIsNotNone(report.decision_gate)
+        self.assertEqual(report.decision_gate.verdict, "COLLECT_DOCS")
+        self.assertEqual(report.total_potential_benefit_inr, 50000)
+
 
 if __name__ == "__main__":
     unittest.main()

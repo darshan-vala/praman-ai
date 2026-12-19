@@ -3,6 +3,7 @@
   const MAX_CANVAS_DIM = 1600;
 
   const docFilesInput = document.getElementById("docFiles");
+  const clearDocsBtn = document.getElementById("clearDocsBtn");
   const docTabs = document.getElementById("docTabs");
   const canvasEditorCard = document.getElementById("canvasEditorCard");
   const piiCanvas = document.getElementById("piiCanvas");
@@ -56,7 +57,9 @@
   const ttsPlayer = document.getElementById("ttsPlayer");
   const whatsappBtn = document.getElementById("whatsappBtn");
   const conflictsCard = document.getElementById("conflictsCard");
+  const conflictsHeading = document.getElementById("conflictsHeading");
   const conflictsList = document.getElementById("conflictsList");
+  const documentsHeading = document.getElementById("documentsHeading");
   const documentsGrid = document.getElementById("documentsGrid");
   const schemesContainer = document.getElementById("schemesContainer");
   const copyJsonBtn = document.getElementById("copyJsonBtn");
@@ -72,7 +75,14 @@
   let mediaRecorder = null;
   let recordedChunks = [];
   let lastAuditReport = null;
+  let lastAuditHadDocs = true;
   let cachedTtsUrl = null;
+
+  function updateSubmitButtonLabel() {
+    submitBtn.textContent = docItems.length > 0
+      ? "Check My Documents"
+      : "Find Schemes & Required Documents";
+  }
 
   function setStatus(msg, isError = false) {
     statusMessage.textContent = msg;
@@ -143,14 +153,17 @@
 
   function renderTabs() {
     docTabs.innerHTML = "";
+    updateSubmitButtonLabel();
     if (docItems.length === 0) {
       docTabs.classList.add("hidden");
       canvasEditorCard.classList.add("hidden");
+      clearDocsBtn.classList.add("hidden");
       return;
     }
 
     docTabs.classList.remove("hidden");
     canvasEditorCard.classList.remove("hidden");
+    clearDocsBtn.classList.remove("hidden");
 
     docItems.forEach((doc, idx) => {
       const btn = document.createElement("button");
@@ -168,6 +181,14 @@
       docTabs.appendChild(btn);
     });
   }
+
+  clearDocsBtn.addEventListener("click", () => {
+    docItems = [];
+    activeDocIndex = 0;
+    docFilesInput.value = "";
+    renderTabs();
+    setStatus("Photos removed. You can still ask a question using voice or text.");
+  });
 
   docFilesInput.addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []).slice(0, MAX_DOCS);
@@ -383,6 +404,13 @@
           barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950",
           pillClass: "rounded-full bg-emerald-600 px-3 py-0.5 text-xs font-extrabold text-white",
         };
+      case "COLLECT_DOCS":
+        return {
+          label: "Documents Needed",
+          note: "Here are the schemes that match you and the exact papers to collect before applying.",
+          barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950",
+          pillClass: "rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-extrabold text-white",
+        };
       case "HOLD_FOR_CURE":
         return {
           label: "Fix Documents First",
@@ -393,7 +421,7 @@
       default:
         return {
           label: "Not Eligible Yet",
-          note: "Based on these documents, you do not currently qualify for these schemes.",
+          note: "Based on this information, you do not currently qualify for these schemes.",
           barClass: "mt-4 flex flex-wrap items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-950",
           pillClass: "rounded-full bg-rose-600 px-3 py-0.5 text-xs font-extrabold text-white",
         };
@@ -441,9 +469,22 @@
       decisionGateBar.classList.add("hidden");
     }
 
+    const isGuideMode = !lastAuditHadDocs || report.decision_gate?.verdict === "COLLECT_DOCS";
+
     conflictsList.innerHTML = "";
     if (report.cross_doc_conflicts && report.cross_doc_conflicts.length > 0) {
       conflictsCard.classList.remove("hidden");
+      if (isGuideMode) {
+        conflictsCard.className = "print-card rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm";
+        conflictsHeading.className = "text-base font-bold text-amber-950";
+        conflictsHeading.textContent = "Common Mistakes to Avoid";
+        conflictsList.className = "mt-2 list-disc space-y-1.5 pl-5 text-sm text-amber-950";
+      } else {
+        conflictsCard.className = "print-card rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm";
+        conflictsHeading.className = "text-base font-bold text-rose-900";
+        conflictsHeading.textContent = "Fix These Before Applying";
+        conflictsList.className = "mt-2 list-disc space-y-1.5 pl-5 text-sm text-rose-950";
+      }
       for (const conflict of report.cross_doc_conflicts) {
         const li = document.createElement("li");
         li.textContent = conflict;
@@ -453,20 +494,27 @@
       conflictsCard.classList.add("hidden");
     }
 
+    documentsHeading.textContent = isGuideMode
+      ? "Documents You Need to Collect"
+      : "Your Checked Documents";
     documentsGrid.innerHTML = "";
     for (const doc of report.document_findings || []) {
       const card = document.createElement("article");
       card.className = "rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5";
+      const pillClass = isGuideMode
+        ? "bg-indigo-100 text-indigo-800 border-indigo-200"
+        : statusPillClass(doc.status);
+      const pillText = isGuideMode ? "Required" : friendlyDocStatus(doc.status);
       card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-bold text-slate-900"></h4>
-          <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusPillClass(doc.status)}"></span>
+          <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${pillClass}"></span>
         </div>
         <p class="text-xs text-slate-600 doc-meta hidden"></p>
         <p class="text-xs leading-relaxed text-slate-800 doc-note"></p>
       `;
       card.querySelector("h4").textContent = doc.doc_type;
-      card.querySelector("span.rounded-full").textContent = friendlyDocStatus(doc.status);
+      card.querySelector("span.rounded-full").textContent = pillText;
       const metaParts = [];
       if (doc.extracted_name) metaParts.push(`Name: ${doc.extracted_name}`);
       if (doc.expiry_date) metaParts.push(`Valid till: ${doc.expiry_date}`);
@@ -756,17 +804,22 @@
 
   auditForm.addEventListener("submit", async (evt) => {
     evt.preventDefault();
-    if (docItems.length === 0) {
-      setStatus("Please select 1 to 5 document images first.", true);
+    const hasDocs = docItems.length > 0;
+    const hasAudio = Boolean(attachedAudioBlob);
+    const hasNote = Boolean(citizenNote.value.trim());
+
+    if (!hasDocs && !hasAudio && !hasNote) {
+      setStatus("Please record a voice note, type your question, or upload at least one document.", true);
       return;
     }
 
     const level = getSelectedThinkingLevel();
+    lastAuditHadDocs = hasDocs;
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
-    submitBtn.textContent = "Checking…";
-    startProgress("Preparing your documents…");
-    setStatus("Checking your documents…");
+    submitBtn.textContent = hasDocs ? "Checking…" : "Finding Schemes…";
+    startProgress(hasDocs ? "Preparing your documents…" : "Understanding your question…");
+    setStatus(hasDocs ? "Checking your documents…" : "Finding matching schemes & required documents…");
 
     try {
       const formData = new FormData();
@@ -778,7 +831,7 @@
       if (attachedAudioBlob) {
         formData.append("audio", attachedAudioBlob, attachedAudioName || "voice_note.webm");
       }
-      if (citizenNote.value.trim()) {
+      if (hasNote) {
         formData.append("note", citizenNote.value.trim());
       }
       formData.append("thinking_level", level);
@@ -786,19 +839,20 @@
       const report = await consumeAuditStream("/api/v1/audit/stream", formData);
       stopProgress(true);
       renderReport(report);
-      setStatus("Your document report is ready.");
+      setStatus(hasDocs ? "Your document report is ready." : "Your scheme & document checklist is ready.");
     } catch (err) {
       stopProgress(true);
-      setStatus(err.message || "Could not check documents. Please try again.", true);
+      setStatus(err.message || "Could not complete request. Please try again.", true);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = "Check My Documents";
+      updateSubmitButtonLabel();
       refreshDemoStatus();
     }
   });
 
   demoPresetBtn.addEventListener("click", async () => {
     const level = getSelectedThinkingLevel();
+    lastAuditHadDocs = true;
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
     demoPresetBtn.textContent = "Checking…";

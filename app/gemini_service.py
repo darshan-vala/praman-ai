@@ -210,6 +210,7 @@ def _transcribe_audio_stateless(
 def _evaluate_submission_gate(
     sdk_client: genai.Client,
     draft: ForensicAuditDraft,
+    has_documents: bool = True,
 ) -> DecisionGate | None:
     """Run calibrated zero-output-token policy gating via Gemini Decisions API (`gemini-decision-1`)."""
     decisions_api = getattr(sdk_client, "decisions", None)
@@ -217,7 +218,8 @@ def _evaluate_submission_gate(
         return None
 
     summary_lines = [
-        f"Cross-document conflicts ({len(draft.cross_doc_conflicts)}): "
+        f"Uploaded documents provided: {'yes' if has_documents else 'no (citizen asked for guidance without uploading documents yet)'}",
+        f"Cross-document conflicts / warnings ({len(draft.cross_doc_conflicts)}): "
         + "; ".join(draft.cross_doc_conflicts[:5]),
         "Documents: "
         + ", ".join(f"{d.doc_type}={d.status}" for d in draft.document_findings),
@@ -225,6 +227,20 @@ def _evaluate_submission_gate(
         + ", ".join(f"{s.scheme_name} ({s.readiness}, Rs.{s.annual_benefit_inr})" for s in draft.schemes),
     ]
     decision_input = "\n".join(summary_lines)
+
+    if has_documents:
+        criteria = {
+            "SUBMIT_NOW": "All required documents are valid, consistent, and ready for immediate portal submission with no blocking traps.",
+            "HOLD_FOR_CURE": "Citizen appears eligible for schemes, but has fixable document traps (expired cert, pending Ferfar mutation, missing Caste Validity, name mismatch) that would cause rejection if submitted today.",
+            "INELIGIBLE": "Citizen clearly fails core scheme eligibility criteria even after fixing paperwork.",
+        }
+        valid_verdicts = ("SUBMIT_NOW", "HOLD_FOR_CURE", "INELIGIBLE")
+    else:
+        criteria = {
+            "COLLECT_DOCS": "Citizen has not uploaded documents yet, appears potentially eligible for one or more schemes, and needs to collect the required documents listed before applying.",
+            "INELIGIBLE": "Citizen clearly does not qualify for the requested schemes based on what they described.",
+        }
+        valid_verdicts = ("COLLECT_DOCS", "INELIGIBLE")
 
     t0 = time.perf_counter()
     try:
@@ -234,16 +250,12 @@ def _evaluate_submission_gate(
             questions={
                 "submission_gate": {
                     "type": "choice",
-                    "instructions": "Select the calibrated CSC / Maha e-Seva portal submission gate decision for this citizen welfare packet.",
-                    "criteria": {
-                        "SUBMIT_NOW": "All required documents are valid, consistent, and ready for immediate portal submission with no blocking traps.",
-                        "HOLD_FOR_CURE": "Citizen appears eligible for schemes, but has fixable document traps (expired cert, pending Ferfar mutation, missing Caste Validity, name mismatch) that would cause rejection if submitted today.",
-                        "INELIGIBLE": "Citizen clearly fails core scheme eligibility criteria even after fixing paperwork.",
-                    },
+                    "instructions": "Select the calibrated CSC / government portal readiness decision for this citizen request.",
+                    "criteria": criteria,
                 },
                 "has_blocking_trap": {
                     "type": "noul",
-                    "instructions": "Is there at least one critical document trap that would cause automatic rejection at the government portal?",
+                    "instructions": "Are documents missing or containing at least one trap that prevents immediate submission today?",
                 },
             },
         )
@@ -254,7 +266,7 @@ def _evaluate_submission_gate(
         verdict = getattr(gate_ans, "choice", None)
         confidence = getattr(gate_ans, "confidence", None)
         trap_prob = getattr(trap_ans, "noul", None)
-        if verdict in ("SUBMIT_NOW", "HOLD_FOR_CURE", "INELIGIBLE") and isinstance(confidence, (int, float)):
+        if verdict in valid_verdicts and isinstance(confidence, (int, float)):
             return DecisionGate(
                 verdict=verdict,
                 confidence=float(confidence),
@@ -435,7 +447,7 @@ def _run_forensic_stage_streaming(
 
 
 def run_stateless_audit(
-    images: list[tuple[bytes, str]],
+    images: list[tuple[bytes, str]] | None = None,
     audio: tuple[bytes, str] | None = None,
     note: str | None = None,
     thinking_level: str = "high",
@@ -443,8 +455,10 @@ def run_stateless_audit(
     client: genai.Client | None = None,
 ) -> AuditReport:
     """Execute PramanAI's stateless Gemini 4 Interactions pipeline (`store=False`)."""
-    if not images:
-        raise ValueError("At least one document image is required.")
+    images = images or []
+    has_note = bool(note and note.strip())
+    if not images and audio is None and not has_note:
+        raise ValueError("Please upload at least one document image, record a voice note, or type your question.")
 
     normalized_level = (thinking_level or "high").strip().lower()
     if normalized_level not in VALID_THINKING_LEVELS:
@@ -480,16 +494,28 @@ def run_stateless_audit(
         except Exception as exc:
             raise AuditServiceError(f"Audio transcription stage ({TRANSCRIBE_MODEL}) failed: {exc}") from exc
 
-    audit_prompt_lines = [
-        f"Audit Date (Today): {today_iso}",
-        f"Uploaded Document Count: {len(images)}",
-        "Inspect all uploaded document images and any vernacular voice transcript/note.",
-        "Use google_search against .gov.in portals (mahadbt.maharashtra.gov.in, myscheme.gov.in) to verify current rules and benefits.",
-        "Use code_execution (Python) for all date expiration checks (e.g. FY March 31 cutoffs), income cap math, and Guntha-to-Hectare conversions.",
-    ]
+    has_documents = len(images) > 0
+    if has_documents:
+        audit_prompt_lines = [
+            f"Audit Date (Today): {today_iso}",
+            f"Uploaded Document Count: {len(images)}",
+            "Inspect all uploaded document images and any vernacular voice transcript/note.",
+            "Use google_search against .gov.in portals (mahadbt.maharashtra.gov.in, myscheme.gov.in, mysy.guj.nic.in, pmjay.gov.in) to verify current rules and benefits.",
+            "Use code_execution (Python) for all date expiration checks (e.g. FY March 31 cutoffs), income cap math, and Guntha-to-Hectare conversions.",
+        ]
+    else:
+        audit_prompt_lines = [
+            f"Audit Date (Today): {today_iso}",
+            "Uploaded Document Count: 0",
+            "MODE: NO-DOCUMENT SCHEME & DOCUMENT GUIDE. The citizen has NOT uploaded any documents yet because they want to know which schemes match them and what exact documents they need to collect.",
+            "Use google_search against official .gov.in / .nic.in portals (myscheme.gov.in and relevant state portals) to find the 2-3 best matching schemes and exact required documents.",
+            "List each required document in `document_findings` with status='INCOMPLETE' and a short plain sentence in `discrepancy_note` saying where to get it or what mistake to avoid.",
+            "List 2-3 common rejection mistakes to avoid in `cross_doc_conflicts`.",
+            "Use code_execution (Python) to verify income/age/mark limits mentioned by the citizen or sum the yearly scheme benefits.",
+        ]
     if audio_transcript:
         audit_prompt_lines.append(f"Citizen Vernacular Voice Transcript:\n{audio_transcript}")
-    if note and note.strip():
+    if has_note:
         audit_prompt_lines.append(f"Citizen / Operator Note: {note.strip()}")
 
     stage1_input: list[dict[str, Any]] = [{"type": "text", "text": "\n".join(audit_prompt_lines)}]
@@ -508,7 +534,7 @@ def run_stateless_audit(
         progress_cb,
         "forensic",
         28,
-        f"Reading {len(images)} document(s)...",
+        f"Reading {len(images)} document(s)..." if has_documents else "Finding matching schemes & required documents...",
     )
 
     try:
@@ -550,7 +576,7 @@ def run_stateless_audit(
         85,
         "Checking if your documents are ready to submit...",
     )
-    decision_gate = _evaluate_submission_gate(sdk_client, draft)
+    decision_gate = _evaluate_submission_gate(sdk_client, draft, has_documents=has_documents)
 
     _emit_progress(
         progress_cb,

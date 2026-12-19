@@ -147,17 +147,19 @@ def _validate_thinking_level(thinking_level: str) -> str:
 
 
 async def _read_audit_uploads(
-    images: list[UploadFile],
+    images: list[UploadFile] | None,
     audio: UploadFile | None,
+    note: str | None = None,
 ) -> tuple[list[tuple[bytes, str]], tuple[bytes, str] | None]:
-    if not images or len(images) > 5:
+    valid_images = [img for img in (images or []) if img is not None and img.filename]
+    if len(valid_images) > 5:
         raise HTTPException(
             status_code=400,
-            detail="Please upload between 1 and 5 document images.",
+            detail="Please upload at most 5 document images.",
         )
 
     image_payloads: list[tuple[bytes, str]] = []
-    for img in images:
+    for img in valid_images:
         mime = _infer_mime(img.filename, img.content_type, ALLOWED_IMAGE_MIMES, "image")
         raw_bytes = await img.read()
         if not raw_bytes:
@@ -170,6 +172,12 @@ async def _read_audit_uploads(
         audio_bytes = await audio.read()
         if audio_bytes:
             audio_payload = (audio_bytes, audio_mime)
+
+    if not image_payloads and audio_payload is None and not (note and note.strip()):
+        raise HTTPException(
+            status_code=400,
+            detail="Please record a voice note, type your question, or upload 1 to 5 document images.",
+        )
 
     return image_payloads, audio_payload
 
@@ -256,14 +264,14 @@ def _sse_audit_response(
 
 @app.post("/api/v1/audit", response_model=AuditReport)
 async def audit_documents(
-    images: list[UploadFile] = File(..., description="1 to 5 citizen document images"),
+    images: list[UploadFile] = File(default_factory=list, description="Optional 0 to 5 citizen document images"),
     audio: UploadFile | None = File(default=None, description="Optional Marathi/Hindi/Gujarati voice note"),
-    note: str | None = Form(default=None, description="Optional text note from citizen or CSC operator"),
-    thinking_level: str = Form(default="high", description="Audit depth: 'medium' (Fast Demo) or 'high' (Deep Forensic)"),
+    note: str | None = Form(default=None, description="Optional text question or note from citizen"),
+    thinking_level: str = Form(default="high", description="Audit depth: 'medium' (Quick Check) or 'high' (Detailed Check)"),
 ) -> AuditReport:
-    """Run stateless Gemini 4 forensic audit on uploaded citizen documents and optional voice note."""
+    """Run stateless Gemini 4 audit or no-document scheme & document guide."""
     level = _validate_thinking_level(thinking_level)
-    image_payloads, audio_payload = await _read_audit_uploads(images, audio)
+    image_payloads, audio_payload = await _read_audit_uploads(images, audio, note)
 
     try:
         return await asyncio.to_thread(
@@ -283,14 +291,14 @@ async def audit_documents(
 
 @app.post("/api/v1/audit/stream")
 async def audit_documents_stream(
-    images: list[UploadFile] = File(..., description="1 to 5 citizen document images"),
+    images: list[UploadFile] = File(default_factory=list, description="Optional 0 to 5 citizen document images"),
     audio: UploadFile | None = File(default=None, description="Optional Marathi/Hindi/Gujarati voice note"),
-    note: str | None = Form(default=None, description="Optional text note from citizen or CSC operator"),
-    thinking_level: str = Form(default="high", description="Audit depth: 'medium' (Fast Demo) or 'high' (Deep Forensic)"),
+    note: str | None = Form(default=None, description="Optional text question or note from citizen"),
+    thinking_level: str = Form(default="high", description="Audit depth: 'medium' (Quick Check) or 'high' (Detailed Check)"),
 ) -> StreamingResponse:
-    """Stream real-time SSE progress milestones and final AuditReport for uploaded citizen documents."""
+    """Stream real-time SSE progress milestones and final AuditReport for document check or voice/text guide."""
     level = _validate_thinking_level(thinking_level)
-    image_payloads, audio_payload = await _read_audit_uploads(images, audio)
+    image_payloads, audio_payload = await _read_audit_uploads(images, audio, note)
     return _sse_audit_response(image_payloads, audio_payload, note, level)
 
 

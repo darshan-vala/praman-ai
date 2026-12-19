@@ -59,7 +59,7 @@ class SchemeAssessment(BaseModel):
 class DecisionGate(BaseModel):
     """Calibrated zero-output-token submission gate from Gemini Decisions API (gemini-decision-1)."""
 
-    verdict: Literal["SUBMIT_NOW", "HOLD_FOR_CURE", "INELIGIBLE"]
+    verdict: Literal["SUBMIT_NOW", "HOLD_FOR_CURE", "COLLECT_DOCS", "INELIGIBLE"]
     confidence: float = Field(ge=0.0, le=1.0)
     blocking_trap_probability: float = Field(ge=0.0, le=1.0)
     latency_ms: int = Field(ge=0)
