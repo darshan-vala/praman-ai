@@ -4,6 +4,7 @@
 
   const docFilesInput = document.getElementById("docFiles");
   const clearDocsBtn = document.getElementById("clearDocsBtn");
+  const checkSpeedFieldset = document.getElementById("checkSpeedFieldset");
   const docTabs = document.getElementById("docTabs");
   const canvasEditorCard = document.getElementById("canvasEditorCard");
   const piiCanvas = document.getElementById("piiCanvas");
@@ -154,6 +155,7 @@
   function renderTabs() {
     docTabs.innerHTML = "";
     updateSubmitButtonLabel();
+    checkSpeedFieldset.classList.toggle("hidden", docItems.length === 0);
     if (docItems.length === 0) {
       docTabs.classList.add("hidden");
       canvasEditorCard.classList.add("hidden");
@@ -651,7 +653,8 @@
     resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function getSelectedThinkingLevel() {
+  function getSelectedThinkingLevel(hasDocs = false) {
+    if (!hasDocs) return "medium";
     const selected = document.querySelector('input[name="thinking_level"]:checked');
     return selected ? selected.value : "medium";
   }
@@ -813,7 +816,7 @@
       return;
     }
 
-    const level = getSelectedThinkingLevel();
+    const level = getSelectedThinkingLevel(hasDocs);
     lastAuditHadDocs = hasDocs;
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
@@ -851,7 +854,7 @@
   });
 
   demoPresetBtn.addEventListener("click", async () => {
-    const level = getSelectedThinkingLevel();
+    const level = "medium";
     lastAuditHadDocs = true;
     submitBtn.disabled = true;
     demoPresetBtn.disabled = true;
